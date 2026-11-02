@@ -1,0 +1,119 @@
+# MixN Pro
+
+Dokunmatik ekranlı mini manyetik karıştırıcı + akvaryum suyu test kayıt cihazı.
+Kullanıcı KH/Ca/Mg/NO3/PO4 damla testlerini yapar, sonucu ekrandan **elle** girer; cihaz
+geçmişi, trend grafiğini ve dozaj önerisini gösterir. **Renk okuyucu YOK** — o MixN Ultra'da.
+Kontrol edilen tek dış donanım: karıştırıcı motoru (aç/kapa, PWM).
+
+## Durum
+
+02.11.2026: Kod `../mixn/nextion-s3` (2.8" port) kopyasından köke taşındı ve `src/hal`
+3.5" ONX3248G035'e uyarlandı. `pio run -e nextion_s3` derleniyor, native testler geçiyor.
+**Kart henüz elde yok** — hiçbir şey gerçek donanımda denenmedi.
+
+İlk açılışta kartta doğrulanacaklar:
+1. Ekran görüntüsü düzgün mü (yön, renk/BGR, ayna). Rotation 0 = vendor varsayılanı.
+2. Dokunmatik koordinatları ekranla hizalı mı; CST826 `begin()` logu.
+3. Pil gerilimi multimetreyle karşılaştır (`power.cpp` `kDivider` ≈1.488).
+4. Şarj göstergesi (PCF8574 P2) USB takılı/çekili iken doğru mu — polarite belirsiz.
+5. Pil takılı değilken pil göstergesi ne gösteriyor (şarj çıkışı ~4.2 V → %100 görünebilir).
+6. Hoparlörden bip (I2S + amfi P0), açılışta "pat" sesi var mı.
+7. RTC (BL8563) okunuyor mu; pil takılıyken saat korunuyor mu.
+8. Motor IO12 PWM: açılışta motor kıpırdamamalı.
+
+## Donanım: Open Nextion ONX3248G035 (3.5" Genius serisi)
+
+ESP32-S3R8 (16 MB flash, 8 MB OPI PSRAM), 3.5" **TN** 320x480, ST7796 (SPI), CST826
+kapasitif dokunmatik, PCF8574 IO genişletici, BL8563 RTC (+ pil soketi MX1.25 3 V),
+LiPo soketi + şarj, microSD, I2S hoparlör amfisi (MX1.25, ≤2 W), PDM mikrofon, kamera FPC.
+USB-C 5 V/1 A, USB-seri çip CH340K (**USB OTG yok**). Boyut 145 x 102 x 32 mm.
+Nextion Editor kullanılmıyor — düz ESP32-S3 olarak PlatformIO/Arduino ile programlanır.
+
+Kaynak: github.com/OpenNextion/OpenNextion-SKU-ONX3248G035
+(`Example Programs/ESP-Arduino/*/BoardConfig.h`, şema `Schematic & Layout`),
+open-nextion-app-store.nextion.tech/devices/onx3248g035/
+
+### Kart içi pinler (resmi örnek kod BoardConfig.h)
+
+| Blok | Pin |
+|---|---|
+| LCD SPI (ST7796) | SCLK 5, MOSI 1, DC 3, CS 2, MISO yok · reset = PCF8574 P6 |
+| Arka ışık (PWM) | 6 |
+| I2C (tek hat, paylaşımlı) | SDA 8, SCL 7 |
+| CST826 dokunmatik | I2C 0x15 |
+| PCF8574 IO genişletici | I2C 0x38 |
+| BL8563 RTC (PCF8563 uyumlu) | aynı I2C hattı · RTC_INT = PCF8574 P1 |
+| Pil ADC | GPIO4, bölücü üst 1.05 MΩ / alt 2.15 MΩ (oran ≈1.488) |
+| microSD (SDMMC 1-bit) | CLK 11, CMD 10, D0 9 · CS = PCF8574 P7 |
+| Hoparlör I2S | BCLK 14, DATA 15, LRCLK 16 · amfi kontrol = PCF8574 P0 |
+| PDM mikrofon | CLK 19, DATA 20 |
+| Kamera | XCLK 38, VSYNC 17, HREF 18, PCLK 41, D 21/39/40/42/46/48/47/45 · PWDN = PCF8574 P3 |
+| UART0 | TX 43, RX 44 (USB-seri ile ortak, aynı anda kullanılamaz) |
+| UART1 (Grove) | TX 13, RX 12 |
+
+PCF8574 bitleri: P0 I2S_CTRL, P1 RTC_INT, P2 CHG_N (şarj durumu), P3 CAM_PWDN,
+P6 LCD_RST, P7 SDCS. Byte bazlı yazılır → bir biti değiştirirken diğerlerini koru
+(önbellekli durum byte'ı kullan); varsayılan hepsi HIGH.
+
+### Dış konnektör (FPC-24P): 14 IO
+
+12, 13, 17, 18, 19, 20, 21, 38, 39, 40, 42, 45, 47, 48 — UART1, mikrofon ve kamerayla
+ortak. Kamera ve mikrofon kullanılmadığı için bu pinler serbest sayılır.
+- **Motor PWM: IO12** (UART1 Grove soketi RXD, başka işlevle çakışmaz). Yedek: IO13.
+- Kaçın: 45/46 (strapping), 19/20 (mikrofon), 14–16 (hoparlör), 9–11 (SD), 1–8 (LCD/I2C).
+
+### Bilinen tuzaklar
+
+- TN panel: yandan bakışta renk bozulur. Arayüz **dikey 320x480**.
+- Ekran yönü vendor örneğinde SWAP_XY=false, MIRROR_X=true, MIRROR_Y=false → Arduino_GFX
+  rotation 0. Dokunmatik koordinatları bu yönde LVGL ile hizalı.
+- Adafruit_CST8XX `begin()` CST826'nın ID'sini tanımayabilir; vendor örneği yine de okumaya
+  devam ediyor.
+- LCD reset GPIO değil, PCF8574 üzerinden: önce `Wire.begin`, sonra expander reset, sonra
+  `gfx->begin`.
+- Seri port CH340K üzerinden (sürücü gerekebilir). UART0 ile ortak.
+- 16 MB flash → OTA için yer var (Faz 2'de değerlendirilebilir).
+- Mekanik: montaj delikleri dişsiz, USB-C girintili (kullanıcı yorumu, kutu tasarımında dikkat).
+
+### Dış devre (eski projeden aynen)
+
+Motor RF-500 6V 3500RPM, MOSFET + 1N5822 flyback + ~220 Ω gate direnci, motor için ayrı
+MT3608 (6 V). Devre: `../mixn/docs/wiring.html#motor`, Nextion kablolaması
+`../mixn/docs/nextion-s3-wiring.html`. Kartın kendi LiPo şarj devresi var → ESP için ayrı
+TP4056 gerekmeyebilir — doğrulanacak.
+
+## Yazılım
+
+- PlatformIO resmi `espressif32` platformu → Arduino-ESP32 **core 2.0.17**. UI = LVGL 9.
+  Ekran: Arduino_GFX **1.4.9'a sabit** (1.5+ core 3.x ister) — `Arduino_HWSPI` + `Arduino_ST7796`.
+  LEDC çağrıları `src/hal/pwm.h` üzerinden (core 2.x/3.x uyumlu); doğrudan `ledcAttach` yazma.
+  Core 3.x için pioarduino platformu gerekir (harici zip — kullanıcı onayıyla).
+- Katmanlar `src/{hal,model,services,ui}`; `model` Arduino'dan bağımsız kalır (native test).
+- PCF8574'e sadece `src/hal/expander.*` üzerinden yaz (önbellekli byte); I2C erişimi yalnızca
+  ana döngü thread'inden. Bip sesi `hal/buzzer.cpp`: I2S legacy driver + ayrı FreeRTOS görevi.
+- Env: `nextion_s3` (kart), `native` (model birim testleri).
+- Kayıt: dahili flash, LittleFS. Bağlantı (Faz 2): BLE GATT, protokol
+  `../mixn/mobile/src/ble/protocol.ts`.
+- Türkçe karakter şu an yok (Montserrat alt kümesi) → ASCII metin ("Gecmis").
+- `src/hal/keypad.*`: seri porttan LVGL tuş girişi (test için, gerçek kartta zararsız).
+
+## Araçlar
+
+- `pio` PATH'te değil: `~/.platformio/penv/Scripts/pio.exe`
+  (`pio run -e nextion_s3`, `pio test -e native`)
+- Native test derleyicisi: w64devkit `~/.local/w64devkit/`, sadece native env'de
+  `tools/native_toolchain.py` ile PATH'e eklenir (global PATH'e ekleme — busybox içerir).
+- Wokwi bu kartı simüle edemez → doğrulama gerçek kartta.
+
+## Kardeş projeler
+
+- `../mixn` — arşiv v1 (ESP32 + ILI9341) ve `nextion-s3/` (2.8" port). Değiştirme,
+  sadece oku/kopyala.
+- `../mixn-ultra` — Pro + AS7341 renk okuyucu, ayrı ESP32 kartı. Ortak model/services
+  düzeltmeleri iki projede de uygulanmalı — birinde düzeltilen hatayı diğerine de taşı
+  ya da kullanıcıya hatırlat.
+
+## Çalışma kuralları
+
+- Kararlar `docs/decisions.md`'ye tarihli işlenir.
+- Commit mesajları kısa ama anlamlı (eski projedeki gibi "." değil).
