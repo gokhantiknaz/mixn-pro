@@ -18,9 +18,19 @@ class Settings {
     float doseRatio(ParamType t) const;
     void setDoseRatio(ParamType t, float mlPerUnit);
 
+    // Arayuz dili indeksi (i18n::Lang: 0 tr, 1 en, 2 de). Hic secilmediyse
+    // languageChosen() false -> ilk acilista dil secici gosterilir.
+    bool languageChosen() const { return language_ != kLangUnset; }
+    uint8_t language(uint8_t fallback) const {
+        return languageChosen() ? language_ : fallback;
+    }
+    void setLanguage(uint8_t lang);
+
    private:
     void save();
+    static constexpr uint8_t kLangUnset = 0xFF;
     uint8_t brightness_ = 80;
+    uint8_t language_ = kLangUnset;
     float doseRatio_[static_cast<int>(ParamType::COUNT)] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 };
 

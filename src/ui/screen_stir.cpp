@@ -23,22 +23,24 @@ void syncUi() {
     const bool locked = s.isLocked();
 
     if (locked) {
-        lv_label_set_text(g_toggleLbl, "Pil dusuk");
+        lv_label_set_text(g_toggleLbl, tr(Str::BATTERY_LOW));
         lv_obj_set_style_bg_color(g_toggle, lv_color_hex(kColSurface2), 0);
         lv_obj_add_state(g_toggle, LV_STATE_DISABLED);
     } else {
         lv_obj_clear_state(g_toggle, LV_STATE_DISABLED);
-        lv_label_set_text(g_toggleLbl, run ? "Durdur" : "Baslat");
+        lv_label_set_text(g_toggleLbl, tr(run ? Str::STOP : Str::START));
         lv_obj_set_style_bg_color(g_toggle,
                                   lv_color_hex(run ? 0xB23A3A : kColAccent2), 0);
     }
 
     const bool spinning = s.isSpinning();
     if (spinning) {
-        lv_label_set_text_fmt(g_status, "DONUYOR  %%%u", s.speed());
+        char p[12];
+        formatPercent(s.speed(), p, sizeof(p));
+        lv_label_set_text_fmt(g_status, "%s  %s", tr(Str::STIR_RUNNING), p);
         lv_obj_set_style_text_color(g_status, lv_color_hex(kColAccent2), 0);
     } else {
-        lv_label_set_text(g_status, "DURDU");
+        lv_label_set_text(g_status, tr(Str::STIR_STOPPED));
         lv_obj_set_style_text_color(g_status, lv_color_hex(kColMuted), 0);
     }
 
@@ -71,11 +73,18 @@ void toggleCb(lv_event_t*) {
     syncUi();
 }
 
+void setSpeedLabel(int v) {
+    if (!g_speedLbl) return;
+    char p[12];
+    formatPercent(v, p, sizeof(p));
+    lv_label_set_text(g_speedLbl, p);
+}
+
 void speedCb(lv_event_t* e) {
     auto* sl = static_cast<lv_obj_t*>(lv_event_get_target(e));
     int v = lv_slider_get_value(sl);
     stir().setSpeed(static_cast<uint8_t>(v));
-    if (g_speedLbl) lv_label_set_text_fmt(g_speedLbl, "%%%d", v);
+    setSpeedLabel(v);
     syncUi();
 }
 
@@ -86,7 +95,7 @@ void speedStepCb(lv_event_t* e) {
     if (v > 100) v = 100;
     stir().setSpeed(static_cast<uint8_t>(v));
     if (g_speedSlider) lv_slider_set_value(g_speedSlider, v, LV_ANIM_OFF);
-    if (g_speedLbl) lv_label_set_text_fmt(g_speedLbl, "%%%d", v);
+    setSpeedLabel(v);
     syncUi();
 }
 
@@ -117,7 +126,7 @@ lv_obj_t* buildStir() {
 
     mixn::StirController& s = stir();
 
-    lv_obj_t* c = makeScreen("Karistirici", /*showBack=*/true);
+    lv_obj_t* c = makeScreen(tr(Str::STIRRER), /*showBack=*/true);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 10, 0);
@@ -130,7 +139,7 @@ lv_obj_t* buildStir() {
     lv_obj_set_style_arc_color(g_spinner, lv_color_hex(kColAccent2), LV_PART_INDICATOR);
 
     g_status = lv_label_create(c);
-    lv_obj_set_style_text_font(g_status, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(g_status, &mixn_font_20, 0);
 
     // --- hiz ---
     lv_obj_t* speedBox = lv_obj_create(c);
@@ -152,11 +161,11 @@ lv_obj_t* buildStir() {
     lv_obj_set_flex_align(srow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t* st = lv_label_create(srow);
-    lv_label_set_text(st, "Hiz");
+    lv_label_set_text(st, tr(Str::SPEED));
     lv_obj_set_style_text_color(st, lv_color_hex(kColText), 0);
-    lv_obj_set_style_text_font(st, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(st, &mixn_font_16, 0);
     g_speedLbl = lv_label_create(srow);
-    lv_label_set_text_fmt(g_speedLbl, "%%%u", s.speed());
+    setSpeedLabel(s.speed());
     lv_obj_set_style_text_color(g_speedLbl, lv_color_hex(kColMuted), 0);
 
     lv_obj_t* sliderRow = lv_obj_create(speedBox);
@@ -190,7 +199,7 @@ lv_obj_t* buildStir() {
     styleActionButton(g_toggle, kColAccent2);
     lv_obj_add_event_cb(g_toggle, toggleCb, LV_EVENT_CLICKED, nullptr);
     g_toggleLbl = lv_label_create(g_toggle);
-    lv_obj_set_style_text_font(g_toggleLbl, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(g_toggleLbl, &mixn_font_18, 0);
     lv_obj_center(g_toggleLbl);
 
     lv_obj_t* scr = lv_obj_get_parent(c);

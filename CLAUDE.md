@@ -21,6 +21,8 @@ Kontrol edilen tek dış donanım: karıştırıcı motoru (aç/kapa, PWM).
 7. RTC (BL8563) okunuyor mu; pil takılıyken saat korunuyor mu.
 8. Motor IO12 PWM: açılışta motor kıpırdamamalı. J7 uç sırası ve motor devresi:
    `docs/wiring.html` (bölüm 04 doğrulama, sonda ilk çalıştırma sırası).
+9. İlk açılışta dil seçici geliyor mu; ğ/ş/ı/İ/ä/ö/ü/ß düzgün çiziliyor mu; Almanca
+   başlık/butonlar taşıyor mu (özellikle Ana Panel sekmeleri, karıştırıcı çalışırken başlık).
 
 ## Donanım: Open Nextion ONX3248G035 (3.5" Genius serisi)
 
@@ -101,13 +103,25 @@ geçmez, yıldız toprak BT1 (−).
   Ekran: Arduino_GFX **1.4.9'a sabit** (1.5+ core 3.x ister) — `Arduino_HWSPI` + `Arduino_ST7796`.
   LEDC çağrıları `src/hal/pwm.h` üzerinden (core 2.x/3.x uyumlu); doğrudan `ledcAttach` yazma.
   Core 3.x için pioarduino platformu gerekir (harici zip — kullanıcı onayıyla).
-- Katmanlar `src/{hal,model,services,ui}`; `model` Arduino'dan bağımsız kalır (native test).
+- Katmanlar `src/{hal,model,services,i18n,ui}`; `model` ve `i18n` Arduino'dan bağımsız (native test).
 - PCF8574'e sadece `src/hal/expander.*` üzerinden yaz (önbellekli byte); I2C erişimi yalnızca
   ana döngü thread'inden. Bip sesi `hal/buzzer.cpp`: I2S legacy driver + ayrı FreeRTOS görevi.
-- Env: `nextion_s3` (kart), `native` (model birim testleri).
+- Env: `nextion_s3` (kart), `native` (model + i18n birim testleri).
 - Kayıt: dahili flash, LittleFS. Bağlantı (Faz 2): BLE GATT, protokol
   `../mixn/mobile/src/ble/protocol.ts`.
-- Türkçe karakter şu an yok (Montserrat alt kümesi) → ASCII metin ("Gecmis").
+- **Dil: TR / EN / DE**, tek firmware, Ayarlar → Dil (NVS `lang`). İlk açılışta dil seçici;
+  seçilmemişse varsayılan `-D MIXN_DEFAULT_LANG=<0 tr|1 en|2 de>` (yoksa tr).
+  - Arayüzde **sabit metin yazma**: her metin `src/i18n/strings.def`'e
+    (`MIXN_STR(KIMLIK, "tr", "en", "de")`), kodda `tr(Str::KIMLIK)`. Yer tutucular
+    üç dilde aynı sırada olmalı; `test/test_i18n` boş metin, yer tutucu ve fontta olmayan
+    karakteri yakalar.
+  - Model dil bilmez: parametre/durum adları `i18n::paramName()` / `statusName()`.
+  - Sayı gösterimi `ui::displayValue()` (tr/de virgül, en nokta); dahili/kayıt hep `.`.
+    Tarih `ui::formatTs()` (tr/de 24.08.2026, en 24/08/2026), yüzde `ui::formatPercent()`.
+  - Fontlar: 14/16/18/20 px `mixn_font_*` (`tools/gen_fonts.sh`, Montserrat + tr/de harfleri
+    + LVGL ikonları, `npx lv_font_conv@1.5.3`). 28/42 px LVGL'in ASCII fontu — sadece
+    rakam/birim/ikon. Yeni karakter gerekirse betikteki aralığa **ve** testteki `inFont`'a ekle.
+  - 320 px genişlik: Almanca ~%30 uzun; başlık sığmazsa "…" ile kısalır (`makeScreen`).
 - `src/hal/keypad.*`: seri porttan LVGL tuş girişi (test için, gerçek kartta zararsız).
 
 ## Araçlar

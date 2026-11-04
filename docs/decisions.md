@@ -17,7 +17,15 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 | P11 | Toolchain | Resmi espressif32 platformu (Arduino core 2.0.17) + Arduino_GFX 1.4.9 sabit. pioarduino (core 3.x) harici zip oldugu icin simdilik kullanilmadi. | 02.11.2026 |
 | P12 | Guc | Pille de calisir: tek 1S LiPo (~2000 mAh, korumali) + SW1 ana anahtar -> kart J14 + MT3608 (6.0 V) -> motor. Kartta boost yok, motor kart icinden beslenmez. Sema: `docs/wiring.html`. | 03.11.2026 |
 
+| P13 | Dil | Arayuz TR / EN / DE, tek firmware + calisma aninda dil secimi (Ayarlar, ilk acilista secici). Ayri dil firmware'leri yok. Metin tablosu `src/i18n/strings.def` (X-macro, eksik dil derlenmez). | 04.11.2026 |
+| P14 | Font | `lv_font_conv` (npx) ile Montserrat 14-20 px + Latin-1 + tr harfleri + LVGL ikonlari (`tools/gen_fonts.sh`). 28/42 px hazir ASCII font kaldi (sadece rakam/ikon). ASCII metin ("Gecmis") donemi bitti. | 04.11.2026 |
+| P15 | Yerel bicim | tr/de ondalik virgul, en nokta (sadece gosterim; kayit/CSV hep nokta). Tarih tr/de `gg.aa.yyyy`, en `gg/aa/yyyy`. Yuzde tr `%65`, en `65%`, de `65 %`. | 04.11.2026 |
+
 ## Acik konular
 
 - Ilk kart testinde dogrulanacaklar listesi: CLAUDE.md "Durum".
 - LittleFS bolum boyutu (su an `default_16MB.csv`).
+- Almanca ceviri anadili Almanca biri tarafindan okunmali (akvaryum terimleri).
+- EN tarih bicimi: `gg/aa/yyyy` secildi; ABD pazari hedeflenirse `aa/gg` tartisilmali.
+- `../mixn-ultra`: model `ParamInfo::name` ve `statusLabel()` kaldirildi, `Settings`'e dil eklendi -
+  ayni i18n yapisi oraya da tasinmali.

@@ -15,8 +15,7 @@ enum class Status : uint8_t { Low = 0, Ideal, High };
 
 struct ParamInfo {
     ParamType type;
-    const char* code;    // "KH"
-    const char* name;    // "Karbonat Sertligi"
+    const char* code;    // "KH" - dilden bagimsiz; uzun ad: i18n::paramName()
     Unit unit;           // dahili saklama birimi
     float idealLow;
     float idealHigh;
@@ -32,10 +31,11 @@ const ParamInfo& paramInfo(ParamType t);
 
 Status paramStatus(ParamType t, float value);
 
-const char* unitLabel(Unit u);
-const char* statusLabel(Status s);
+const char* unitLabel(Unit u);  // "dKH" / "ppm" - her dilde ayni
+// Durum metni dile bagli: i18n::statusName().
 
-// value'yu decimals hassasiyetiyle metne yazar. Dondurulen: yazilan karakter sayisi.
+// value'yu decimals hassasiyetiyle metne yazar (ondalik ayirici hep '.';
+// gosterimde i18n::localizeNumber). Dondurulen: yazilan karakter sayisi.
 int formatValue(ParamType t, float value, char* out, int cap);
 
 }  // namespace mixn

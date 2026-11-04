@@ -13,6 +13,7 @@ void Settings::begin() {
     Preferences p;
     if (p.begin(kNs, /*readOnly=*/true)) {
         brightness_ = p.getUChar("bright", 80);
+        language_ = p.getUChar("lang", kLangUnset);
         char key[8];
         for (int i = 0; i < static_cast<int>(ParamType::COUNT); ++i) {
             snprintf(key, sizeof(key), "dose%d", i);
@@ -28,6 +29,14 @@ void Settings::save() {
     Preferences p;
     if (!p.begin(kNs, /*readOnly=*/false)) return;
     p.putUChar("bright", brightness_);
+    p.end();
+}
+
+void Settings::setLanguage(uint8_t lang) {
+    language_ = lang;
+    Preferences p;
+    if (!p.begin(kNs, /*readOnly=*/false)) return;
+    p.putUChar("lang", language_);
     p.end();
 }
 

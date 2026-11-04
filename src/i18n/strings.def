@@ -1,0 +1,89 @@
+// MixN Pro arayuz metinleri.  MIXN_STR(KIMLIK, "Turkce", "English", "Deutsch")
+//
+// Kurallar (test/test_i18n kontrol eder):
+//  - Uc dil de dolu olmali; eksik sutun derlenmez, bos metin testte yakalanir.
+//  - printf yer tutuculari (%s %u %d %%) uc dilde AYNI sirada ve sayida olmali.
+//  - Sadece fontta olan karakterler: ASCII, Latin-1, tr harfleri (gen_fonts.sh).
+//    Almanca tirnak („ “), uzun tire (–) gibi isaretler YOK.
+//  - Ekran 320 px: Almanca ~%30 uzun, buton/basliklarda kisa tut.
+//  - Kimlik sirasi onemli degil; dosya UTF-8.
+
+// ---- genel ----
+MIXN_STR(SAVE,            "Kaydet",            "Save",              "Speichern")
+MIXN_STR(CANCEL,          "İptal",             "Cancel",            "Abbrechen")
+MIXN_STR(OK,              "Tamam",             "OK",                "OK")
+MIXN_STR(DELETE,          "Sil",               "Delete",            "Löschen")
+MIXN_STR(KEEP,            "Vazgeç",            "Keep",              "Behalten")
+MIXN_STR(SAVED,           "Kaydedildi",        "Saved",             "Gespeichert")
+MIXN_STR(NO_RECORDS,      "Kayıt yok",         "No records",        "Keine Einträge")
+MIXN_STR(RECORDS_FMT,     "%u kayıt",          "%u records",        "%u Einträge")
+MIXN_STR(PERCENT_FMT,     "%%%d",              "%d%%",              "%d %%")
+
+// ---- parametreler / durum ----
+MIXN_STR(PARAM_KH,        "Karbonat Sertliği", "Carbonate Hardness", "Karbonathärte")
+MIXN_STR(PARAM_CA,        "Kalsiyum",          "Calcium",           "Calcium")
+MIXN_STR(PARAM_MG,        "Magnezyum",         "Magnesium",         "Magnesium")
+MIXN_STR(PARAM_NO3,       "Nitrat",            "Nitrate",           "Nitrat")
+MIXN_STR(PARAM_PO4,       "Fosfat",            "Phosphate",         "Phosphat")
+MIXN_STR(STATUS_LOW,      "Düşük",             "Low",               "Niedrig")
+MIXN_STR(STATUS_IDEAL,    "İdeal",             "Ideal",             "Ideal")
+MIXN_STR(STATUS_HIGH,     "Yüksek",            "High",              "Hoch")
+
+// ---- ana ekran ----
+MIXN_STR(TAB_DASHBOARD,   "Ana Panel",         "Dashboard",         "Übersicht")
+MIXN_STR(TAB_SETTINGS,    "Ayarlar",           "Settings",          "Einstellungen")
+MIXN_STR(QUICK_START,     "Hızlı Başlangıç",   "Quick Start",       "Schnellstart")
+MIXN_STR(SEC_DATA,        "Veri Yönetimi",     "Data",              "Daten")
+MIXN_STR(SEC_CONTROL,     "Kontrol",           "Control",           "Steuerung")
+MIXN_STR(HISTORY,         "Geçmiş",            "History",           "Verlauf")
+MIXN_STR(GRAPH,           "Grafik",            "Graph",             "Diagramm")
+MIXN_STR(STIRRER,         "Karıştırıcı",       "Stirrer",           "Rührer")
+
+// ---- yeni test ----
+MIXN_STR(NEW_TEST,        "Yeni Test",         "New Test",          "Neuer Test")
+MIXN_STR(IDEAL_HINT_FMT,  "ideal  %s - %s %s", "ideal  %s - %s %s", "ideal  %s - %s %s")
+MIXN_STR(DOSE_HINT_FMT,   "Öneri: ~%s ml katkı", "Suggested: ~%s ml additive", "Empfehlung: ~%s ml Zusatz")
+
+// ---- gecmis / detay ----
+MIXN_STR(ALL,             "Tümü",              "All",               "Alle")
+MIXN_STR(DETAIL,          "Detay",             "Details",           "Details")
+MIXN_STR(IDEAL_RANGE_FMT, "İdeal: %s - %s %s", "Ideal: %s - %s %s", "Ideal: %s - %s %s")
+MIXN_STR(RECORD_NO_FMT,   "Kayıt #%u",         "Record #%u",        "Eintrag #%u")
+MIXN_STR(NOTE_FMT,        "Not: %s",           "Note: %s",          "Notiz: %s")
+
+// ---- grafik ----
+MIXN_STR(GRAPH_EMPTY,     "Bu parametre için kayıt yok", "No records for this parameter", "Keine Einträge für diesen Wert")
+MIXN_STR(GRAPH_NEED_TWO,  "Grafik için en az 2 ölçüm gerekir", "At least 2 tests needed for a graph", "Mindestens 2 Messungen nötig")
+MIXN_STR(GRAPH_LAST_FMT,  "Son: %s %s  -  %s", "Last: %s %s  -  %s", "Letzte: %s %s  -  %s")
+MIXN_STR(GRAPH_RANGE_FMT, "%u ölçüm  -  aralık %s - %s %s", "%u tests  -  range %s - %s %s", "%u Messungen  -  %s - %s %s")
+
+// ---- karistirici ----
+MIXN_STR(SPEED,           "Hız",               "Speed",             "Drehzahl")
+MIXN_STR(START,           "Başlat",            "Start",             "Start")
+MIXN_STR(STOP,            "Durdur",            "Stop",              "Stopp")
+MIXN_STR(BATTERY_LOW,     "Pil düşük",         "Battery low",       "Akku schwach")
+MIXN_STR(STIR_RUNNING,    "DÖNÜYOR",           "RUNNING",           "LÄUFT")
+MIXN_STR(STIR_STOPPED,    "DURDU",             "STOPPED",           "GESTOPPT")
+
+// ---- ayarlar ----
+MIXN_STR(SETTINGS,        "Ayarlar",           "Settings",          "Einstellungen")
+MIXN_STR(BRIGHTNESS,      "Ekran parlaklığı",  "Brightness",        "Helligkeit")
+MIXN_STR(DATE_TIME,       "Tarih & saat",      "Date & time",       "Datum & Uhrzeit")
+MIXN_STR(SET_ACTION,      "ayarla",            "set",               "einstellen")
+MIXN_STR(LANGUAGE,        "Dil",               "Language",          "Sprache")
+MIXN_STR(DOSE_CALIB,      "Dozaj kalibrasyonu", "Dose calibration", "Dosierung kalibrieren")
+MIXN_STR(DOSE_CALIB_TITLE, "Dozaj Ayarı",      "Dose Setup",        "Dosierung")
+MIXN_STR(DOSE_CALIB_HINT, "1 birim için gereken katkı (ml)", "Additive needed per 1 unit (ml)", "Zusatz pro 1 Einheit (ml)")
+MIXN_STR(DOSE_OFF,        "kapalı",            "off",               "aus")
+MIXN_STR(ML_PER_UNIT,     "ml/birim",          "ml/unit",           "ml/Einh.")
+MIXN_STR(WIPE_DATA,       "Verileri sil",      "Delete data",       "Daten löschen")
+MIXN_STR(WIPE_ASK,        "Tüm ölçüm kayıtları\nsilinsin mi?", "Delete all\ntest records?", "Alle Messeinträge\nlöschen?")
+MIXN_STR(ABOUT,           "Hakkında",          "About",             "Info")
+MIXN_STR(TIME_DATE_TITLE, "Saat & tarih",      "Time & date",       "Zeit & Datum")
+
+// ---- hakkinda ----
+MIXN_STR(ABOUT_SUBTITLE,  "Mini Manyetik Karıştırıcı", "Mini Magnetic Stirrer", "Mini-Magnetrührer")
+MIXN_STR(ABOUT_INFO_FMT,  "%u kayıt  -  depo: %s\nRTC: %s", "%u records  -  storage: %s\nRTC: %s", "%u Einträge  -  Speicher: %s\nRTC: %s")
+MIXN_STR(STORE_PERSISTENT, "kalıcı",           "persistent",        "dauerhaft")
+MIXN_STR(STORE_RAM,       "RAM (geçici)",      "RAM (temporary)",   "RAM (flüchtig)")
+MIXN_STR(RTC_NONE,        "yok (elle ayar)",   "none (manual)",     "keine (manuell)")

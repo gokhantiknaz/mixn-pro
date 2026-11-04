@@ -41,7 +41,7 @@ lv_obj_t* title(lv_obj_t* parent, const char* txt) {
     lv_obj_t* l = lv_label_create(parent);
     lv_label_set_text(l, txt);
     lv_obj_set_style_text_color(l, lv_color_hex(kColText), 0);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(l, &mixn_font_16, 0);
     return l;
 }
 
@@ -66,7 +66,11 @@ void brightCb(lv_event_t* e) {
     int v = lv_slider_get_value(sl);
     settings().setBrightness(static_cast<uint8_t>(v));
     hal::setBacklight(static_cast<uint8_t>(v));
-    if (g_brightVal) lv_label_set_text_fmt(g_brightVal, "%d%%", v);
+    if (g_brightVal) {
+        char pct[12];
+        formatPercent(v, pct, sizeof(pct));
+        lv_label_set_text(g_brightVal, pct);
+    }
 }
 
 // ---- verileri sil ----
@@ -100,13 +104,13 @@ void wipeAskCb(lv_event_t*) {
     lv_obj_move_foreground(g_confirm);
 
     lv_obj_t* q = lv_label_create(g_confirm);
-    lv_label_set_text(q, "Tum olcum kayitlari\nsilinsin mi?");
+    lv_label_set_text(q, tr(Str::WIPE_ASK));
     lv_obj_set_style_text_align(q, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(q, lv_color_hex(kColText), 0);
-    lv_obj_set_style_text_font(q, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(q, &mixn_font_18, 0);
 
     lv_obj_t* n = lv_label_create(g_confirm);
-    lv_label_set_text_fmt(n, "%u kayit", static_cast<unsigned>(store().count()));
+    lv_label_set_text_fmt(n, tr(Str::RECORDS_FMT), static_cast<unsigned>(store().count()));
     lv_obj_set_style_text_color(n, lv_color_hex(kColMuted), 0);
 
     lv_obj_t* actions = lv_obj_create(g_confirm);
@@ -124,7 +128,7 @@ void wipeAskCb(lv_event_t*) {
     styleActionButton(no, kColSurface2);
     lv_obj_add_event_cb(no, wipeNoCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_center(lv_label_create(no));
-    lv_label_set_text(lv_obj_get_child(no, 0), "Vazgec");
+    lv_label_set_text(lv_obj_get_child(no, 0), tr(Str::KEEP));
 
     lv_obj_t* yes = lv_button_create(actions);
     lv_obj_set_height(yes, 44);
@@ -132,7 +136,7 @@ void wipeAskCb(lv_event_t*) {
     styleActionButton(yes, 0xB23A3A);
     lv_obj_add_event_cb(yes, wipeYesCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_center(lv_label_create(yes));
-    lv_label_set_text(lv_obj_get_child(yes, 0), "Sil");
+    lv_label_set_text(lv_obj_get_child(yes, 0), tr(Str::DELETE));
 }
 
 // ---- saat & tarih ----
@@ -159,7 +163,7 @@ lv_obj_t* makeRoller(lv_obj_t* parent, const char* opts, int sel, int w) {
     lv_roller_set_selected(r, sel < 0 ? 0 : sel, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(r, lv_color_hex(kColSurface), 0);
     lv_obj_set_style_border_width(r, 0, 0);
-    lv_obj_set_style_text_font(r, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(r, &mixn_font_18, 0);
     lv_obj_set_style_bg_color(r, lv_color_hex(kColAccent), LV_PART_SELECTED);
     return r;
 }
@@ -175,7 +179,7 @@ void timeSaveCb(lv_event_t*) {
 }
 
 void timeSetCb(lv_event_t*) {
-    lv_obj_t* c = makeScreen("Saat & tarih", /*showBack=*/true, ScreenId::Settings);
+    lv_obj_t* c = makeScreen(tr(Str::TIME_DATE_TITLE), /*showBack=*/true, ScreenId::Settings);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 12, 0);
@@ -234,7 +238,7 @@ void timeSetCb(lv_event_t*) {
     styleActionButton(save, kColAccent2);
     lv_obj_add_event_cb(save, timeSaveCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* sl = lv_label_create(save);
-    lv_label_set_text(sl, "Kaydet");
+    lv_label_set_text(sl, tr(Str::SAVE));
     lv_obj_center(sl);
 
     lv_screen_load_anim(lv_obj_get_parent(c), LV_SCR_LOAD_ANIM_FADE_IN, 150, 0, true);
@@ -243,7 +247,7 @@ void timeSetCb(lv_event_t*) {
 // ---- hakkinda ----
 
 void aboutCb(lv_event_t*) {
-    lv_obj_t* c = makeScreen("Hakkinda", /*showBack=*/true, ScreenId::Settings);
+    lv_obj_t* c = makeScreen(tr(Str::ABOUT), /*showBack=*/true, ScreenId::Settings);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 6, 0);
@@ -254,28 +258,28 @@ void aboutCb(lv_event_t*) {
     lv_obj_set_style_text_color(name, lv_color_hex(kColText), 0);
 
     lv_obj_t* sub = lv_label_create(c);
-    lv_label_set_text(sub, "Mini Manyetik Karistirici");
+    lv_label_set_text(sub, tr(Str::ABOUT_SUBTITLE));
     lv_obj_set_style_text_color(sub, lv_color_hex(kColMuted), 0);
 
     lv_obj_t* ver = lv_label_create(c);
     lv_label_set_text(ver, "v0.1.0");
     lv_obj_set_style_text_color(ver, lv_color_hex(kColAccent2), 0);
-    lv_obj_set_style_text_font(ver, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(ver, &mixn_font_16, 0);
 
     lv_obj_t* info = lv_label_create(c);
-    lv_label_set_text_fmt(info, "%u kayit  -  depo: %s\nRTC: %s",
+    lv_label_set_text_fmt(info, tr(Str::ABOUT_INFO_FMT),
                           static_cast<unsigned>(store().count()),
-                          store().persistent() ? "kalici" : "RAM (gecici)",
-                          timeService().hasRtc() ? "PCF8563" : "yok (elle ayar)");
+                          tr(store().persistent() ? Str::STORE_PERSISTENT : Str::STORE_RAM),
+                          timeService().hasRtc() ? "BL8563" : tr(Str::RTC_NONE));
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(info, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(info, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(info, &mixn_font_14, 0);
     lv_obj_set_style_pad_top(info, 16, 0);
 
     lv_obj_t* cr = lv_label_create(c);
     lv_label_set_text(cr, "(c) 2026 MixN");
     lv_obj_set_style_text_color(cr, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(cr, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(cr, &mixn_font_14, 0);
 
     lv_screen_load_anim(lv_obj_get_parent(c), LV_SCR_LOAD_ANIM_FADE_IN, 150, 0, true);
 }
@@ -295,9 +299,12 @@ DoseBumpCtx g_doseBumpCtx[kParamCount * 2];
 void doseRefreshRow(int i) {
     if (!g_doseLabels[i]) return;
     if (g_doseTmp[i] <= 0.0f) {
-        lv_label_set_text(g_doseLabels[i], "kapali");
+        lv_label_set_text(g_doseLabels[i], tr(Str::DOSE_OFF));
     } else {
-        lv_label_set_text_fmt(g_doseLabels[i], "%.1f ml/birim", g_doseTmp[i]);
+        char v[16];
+        snprintf(v, sizeof(v), "%.1f", static_cast<double>(g_doseTmp[i]));
+        i18n::localizeNumber(v);
+        lv_label_set_text_fmt(g_doseLabels[i], "%s %s", v, tr(Str::ML_PER_UNIT));
     }
 }
 
@@ -335,7 +342,10 @@ void doseNpClose() {
 
 void doseNpRefresh() {
     if (!g_doseNpLabel) return;
-    lv_label_set_text(g_doseNpLabel, g_doseNp[0] ? g_doseNp : "0");
+    char shown[sizeof(g_doseNp)];
+    snprintf(shown, sizeof(shown), "%s", g_doseNp[0] ? g_doseNp : "0");
+    i18n::localizeNumber(shown);
+    lv_label_set_text(g_doseNpLabel, shown);
 }
 
 void doseNpKeyCb(lv_event_t* e) {
@@ -347,7 +357,7 @@ void doseNpKeyCb(lv_event_t* e) {
     size_t len = strlen(g_doseNp);
     if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
         if (len > 0) g_doseNp[len - 1] = '\0';
-    } else if (strcmp(txt, ".") == 0) {
+    } else if (strcmp(txt, i18n::decimalSep()) == 0) {  // tampon hep '.'
         if (!strchr(g_doseNp, '.') && len > 0 && len < sizeof(g_doseNp) - 1) {
             g_doseNp[len] = '.';
             g_doseNp[len + 1] = '\0';
@@ -392,7 +402,7 @@ void openDoseNumpad(int idx) {
 
     const ParamInfo& p = mixn::paramInfo(static_cast<ParamType>(idx));
     lv_obj_t* ttl = lv_label_create(g_doseNpModal);
-    lv_label_set_text_fmt(ttl, "%s - ml/birim", p.code);
+    lv_label_set_text_fmt(ttl, "%s - %s", p.code, tr(Str::ML_PER_UNIT));
     lv_obj_set_style_text_color(ttl, lv_color_hex(kColMuted), 0);
 
     g_doseNpLabel = lv_label_create(g_doseNpModal);
@@ -404,6 +414,7 @@ void openDoseNumpad(int idx) {
                                  "4", "5", "6", "\n",
                                  "1", "2", "3", "\n",
                                  ".", "0", LV_SYMBOL_BACKSPACE, ""};
+    kMap[12] = i18n::decimalSep();  // "," (tr/de) ya da "."
     lv_obj_t* bm = lv_buttonmatrix_create(g_doseNpModal);
     lv_buttonmatrix_set_map(bm, kMap);
     lv_obj_set_width(bm, lv_pct(100));
@@ -412,7 +423,7 @@ void openDoseNumpad(int idx) {
     lv_obj_set_style_border_width(bm, 0, 0);
     lv_obj_set_style_pad_all(bm, 0, 0);
     lv_obj_set_style_pad_gap(bm, 6, 0);
-    lv_obj_set_style_text_font(bm, &lv_font_montserrat_20, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(bm, &mixn_font_20, LV_PART_ITEMS);
     lv_obj_set_style_radius(bm, 8, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(bm, LV_OPA_COVER, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(bm, lv_color_hex(kColSurface2), LV_PART_ITEMS);
@@ -434,7 +445,7 @@ void openDoseNumpad(int idx) {
     styleActionButton(cancel, kColSurface2);
     lv_obj_add_event_cb(cancel, doseNpCancelCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* cl = lv_label_create(cancel);
-    lv_label_set_text(cl, "Iptal");
+    lv_label_set_text(cl, tr(Str::CANCEL));
     lv_obj_center(cl);
 
     lv_obj_t* ok = lv_button_create(actions);
@@ -443,7 +454,7 @@ void openDoseNumpad(int idx) {
     styleActionButton(ok, kColAccent2);
     lv_obj_add_event_cb(ok, doseNpOkCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* ol = lv_label_create(ok);
-    lv_label_set_text(ol, "Tamam");
+    lv_label_set_text(ol, tr(Str::OK));
     lv_obj_center(ol);
 }
 
@@ -453,15 +464,15 @@ void doseRowClickCb(lv_event_t* e) {
 }
 
 void doseCalibCb(lv_event_t*) {
-    lv_obj_t* c = makeScreen("Dozaj Kalibrasyonu", /*showBack=*/true, ScreenId::Settings);
+    lv_obj_t* c = makeScreen(tr(Str::DOSE_CALIB_TITLE), /*showBack=*/true, ScreenId::Settings);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 4, 0);
 
     lv_obj_t* hint = lv_label_create(c);
-    lv_label_set_text(hint, "1 birim icin gereken katki (ml)");
+    lv_label_set_text(hint, tr(Str::DOSE_CALIB_HINT));
     lv_obj_set_style_text_color(hint, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(hint, &mixn_font_14, 0);
 
     for (int i = 0; i < kParamCount; ++i) {
         const auto type = static_cast<ParamType>(i);
@@ -477,7 +488,7 @@ void doseCalibCb(lv_event_t*) {
         lv_obj_t* code = lv_label_create(row);
         lv_label_set_text(code, p.code);
         lv_obj_set_style_text_color(code, lv_color_hex(kColText), 0);
-        lv_obj_set_style_text_font(code, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_font(code, &mixn_font_16, 0);
 
         lv_obj_t* minus = lv_button_create(row);
         lv_obj_set_size(minus, 28, 28);
@@ -492,7 +503,8 @@ void doseCalibCb(lv_event_t*) {
 
         g_doseLabels[i] = lv_label_create(row);
         lv_obj_set_style_text_color(g_doseLabels[i], lv_color_hex(kColMuted), 0);
-        lv_obj_set_width(g_doseLabels[i], 76);
+        lv_obj_set_width(g_doseLabels[i], 130);
+        lv_label_set_long_mode(g_doseLabels[i], LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(g_doseLabels[i], LV_TEXT_ALIGN_CENTER, 0);
         doseRefreshRow(i);
 
@@ -514,18 +526,15 @@ void doseCalibCb(lv_event_t*) {
     styleActionButton(save, kColAccent2);
     lv_obj_add_event_cb(save, doseSaveCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* sl = lv_label_create(save);
-    lv_label_set_text(sl, "Kaydet");
+    lv_label_set_text(sl, tr(Str::SAVE));
     lv_obj_center(sl);
 
     lv_screen_load_anim(lv_obj_get_parent(c), LV_SCR_LOAD_ANIM_FADE_IN, 150, 0, true);
 }
 
-// ---- dokunmatik kalibrasyon ----
+// ---- dil ----
 
-void touchCalibCb(lv_event_t*) {
-    hal::recalibrateTouch();
-    open(ScreenId::Settings);  // TFT_eSPI dogrudan cizdirdi, LVGL'i yeniden kur
-}
+void languageCb(lv_event_t*) { open(ScreenId::Language); }
 
 }  // namespace
 
@@ -535,7 +544,7 @@ lv_obj_t* buildSettings() {
     g_brightVal = nullptr;
     g_confirm = nullptr;
 
-    lv_obj_t* c = makeScreen("Ayarlar", /*showBack=*/true);
+    lv_obj_t* c = makeScreen(tr(Str::SETTINGS), /*showBack=*/true);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 5, 0);
@@ -554,9 +563,11 @@ lv_obj_t* buildSettings() {
         lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        title(head, "Ekran parlakligi");
+        title(head, tr(Str::BRIGHTNESS));
         g_brightVal = lv_label_create(head);
-        lv_label_set_text_fmt(g_brightVal, "%d%%", settings().brightness());
+        char pct[12];
+        formatPercent(settings().brightness(), pct, sizeof(pct));
+        lv_label_set_text(g_brightVal, pct);
         lv_obj_set_style_text_color(g_brightVal, lv_color_hex(kColMuted), 0);
 
         lv_obj_t* sl = lv_slider_create(box);
@@ -573,20 +584,31 @@ lv_obj_t* buildSettings() {
         lv_obj_t* box = card(c, /*rowFlow=*/true);
         lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(box, timeSetCb, LV_EVENT_CLICKED, nullptr);
-        title(box, "Tarih & saat");
+        title(box, tr(Str::DATE_TIME));
 
         char d[16];
-        const bool set = mixn::TimeService::format(
-            timeService().isSet() ? timeService().now() : 0, d, sizeof(d), 3);
+        const bool set =
+            formatTs(timeService().isSet() ? timeService().now() : 0, d, sizeof(d), 3);
         lv_obj_t* val = lv_label_create(box);
-        lv_label_set_text(val, set ? d : "ayarla");
+        lv_label_set_text(val, set ? d : tr(Str::SET_ACTION));
         lv_obj_set_style_text_color(val, lv_color_hex(kColMuted), 0);
     }
 
-    navButton(c, "Dokunmatik kalibrasyonu", touchCalibCb, kColText);
-    navButton(c, "Dozaj kalibrasyonu", doseCalibCb, kColText);
-    navButton(c, "Verileri sil", wipeAskCb, kColHigh);
-    navButton(c, "Hakkinda", aboutCb, kColText);
+    // --- dil (satirda aktif dilin kendi adi) ---
+    {
+        lv_obj_t* box = card(c, /*rowFlow=*/true);
+        lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(box, languageCb, LV_EVENT_CLICKED, nullptr);
+        title(box, tr(Str::LANGUAGE));
+        lv_obj_t* val = lv_label_create(box);
+        lv_label_set_text(val, i18n::langName(i18n::lang()));
+        lv_obj_set_style_text_color(val, lv_color_hex(kColMuted), 0);
+    }
+
+    // CST826 kapasitif: dokunmatik kalibrasyonu gerekmiyor, buton kaldirildi.
+    navButton(c, tr(Str::DOSE_CALIB), doseCalibCb, kColText);
+    navButton(c, tr(Str::WIPE_DATA), wipeAskCb, kColHigh);
+    navButton(c, tr(Str::ABOUT), aboutCb, kColText);
 
     return lv_obj_get_parent(c);
 }

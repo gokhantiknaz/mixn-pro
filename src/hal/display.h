@@ -13,8 +13,5 @@ void displayInit();
 // kablolama gerektirmez).
 void setBacklight(uint8_t percent);
 
-// CST826 kapasitif dokunmatik icin no-op (kalibrasyon gerekmiyor). Ayarlar
-// ekranindaki mevcut cagriyla uyumluluk icin arayuz korunuyor.
-void recalibrateTouch();
 
 }  // namespace hal

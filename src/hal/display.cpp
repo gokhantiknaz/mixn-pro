@@ -134,8 +134,5 @@ void setBacklight(uint8_t percent) {
              (static_cast<uint32_t>(percent) * ((1 << kBacklightRes) - 1)) / 100);
 }
 
-void recalibrateTouch() {
-    Serial.println("[disp] CST826 kapasitif dokunmatik - kalibrasyon gerekmiyor");
-}
 
 }  // namespace hal

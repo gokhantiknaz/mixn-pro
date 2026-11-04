@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "hal/buzzer.h"
@@ -48,12 +49,12 @@ void clampToStep(float& v) {
 
 void refreshEntry() {
     char buf[16];
-    mixn::formatValue(g_e.type, g_e.value, buf, sizeof(buf));
+    displayValue(g_e.type, g_e.value, buf, sizeof(buf));
     lv_label_set_text(g_e.valueLabel, buf);
 
     const mixn::Status st = mixn::paramStatus(g_e.type, g_e.value);
     const char* sym = (st == mixn::Status::Ideal) ? LV_SYMBOL_OK : LV_SYMBOL_WARNING;
-    lv_label_set_text_fmt(g_e.statusLabel, "%s  %s", sym, mixn::statusLabel(st));
+    lv_label_set_text_fmt(g_e.statusLabel, "%s  %s", sym, i18n::statusName(st));
     lv_obj_set_style_text_color(g_e.statusLabel, statusColor(st), 0);
 
     // basit dozaj onerisi - sadece deger dusukken ve kalibrasyon yapilmissa
@@ -63,7 +64,10 @@ void refreshEntry() {
             const ParamInfo& p = mixn::paramInfo(g_e.type);
             const float target = (p.idealLow + p.idealHigh) / 2.0f;
             const float doseMl = (target - g_e.value) * ratio;
-            lv_label_set_text_fmt(g_e.doseLabel, "Oneri: ~%.1f ml katki", doseMl);
+            char ml[16];
+            snprintf(ml, sizeof(ml), "%.1f", static_cast<double>(doseMl));
+            i18n::localizeNumber(ml);
+            lv_label_set_text_fmt(g_e.doseLabel, tr(Str::DOSE_HINT_FMT), ml);
             lv_obj_clear_flag(g_e.doseLabel, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(g_e.doseLabel, LV_OBJ_FLAG_HIDDEN);
@@ -94,7 +98,10 @@ void npClose() {
 
 void npRefresh() {
     if (!g_npLabel) return;
-    lv_label_set_text(g_npLabel, g_np[0] ? g_np : "0");
+    char shown[sizeof(g_np)];
+    snprintf(shown, sizeof(shown), "%s", g_np[0] ? g_np : "0");
+    i18n::localizeNumber(shown);
+    lv_label_set_text(g_npLabel, shown);
 }
 
 void npKeyCb(lv_event_t* e) {
@@ -106,7 +113,7 @@ void npKeyCb(lv_event_t* e) {
     size_t len = strlen(g_np);
     if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
         if (len > 0) g_np[len - 1] = '\0';
-    } else if (strcmp(txt, ".") == 0) {
+    } else if (strcmp(txt, i18n::decimalSep()) == 0) {  // tampon hep '.'
         if (!strchr(g_np, '.') && len > 0 && len < sizeof(g_np) - 1) {
             g_np[len] = '.';
             g_np[len + 1] = '\0';
@@ -148,7 +155,7 @@ void openNumpad() {
     lv_obj_move_foreground(g_npModal);
 
     lv_obj_t* title = lv_label_create(g_npModal);
-    lv_label_set_text_fmt(title, "%s  (%s)", p.name, mixn::unitLabel(p.unit));
+    lv_label_set_text_fmt(title, "%s  (%s)", i18n::paramName(g_e.type), mixn::unitLabel(p.unit));
     lv_obj_set_style_text_color(title, lv_color_hex(kColMuted), 0);
 
     g_npLabel = lv_label_create(g_npModal);
@@ -160,6 +167,7 @@ void openNumpad() {
                                  "4", "5", "6", "\n",
                                  "1", "2", "3", "\n",
                                  ".", "0", LV_SYMBOL_BACKSPACE, ""};
+    kMap[12] = i18n::decimalSep();  // "," (tr/de) ya da "."
     lv_obj_t* bm = lv_buttonmatrix_create(g_npModal);
     lv_buttonmatrix_set_map(bm, kMap);
     lv_obj_set_width(bm, lv_pct(100));
@@ -168,7 +176,7 @@ void openNumpad() {
     lv_obj_set_style_border_width(bm, 0, 0);
     lv_obj_set_style_pad_all(bm, 0, 0);
     lv_obj_set_style_pad_gap(bm, 6, 0);
-    lv_obj_set_style_text_font(bm, &lv_font_montserrat_20, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(bm, &mixn_font_20, LV_PART_ITEMS);
     lv_obj_set_style_radius(bm, 8, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(bm, LV_OPA_COVER, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(bm, lv_color_hex(kColSurface2), LV_PART_ITEMS);
@@ -193,7 +201,7 @@ void openNumpad() {
     styleActionButton(cancel, kColSurface2);
     lv_obj_add_event_cb(cancel, npCancelCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* cl = lv_label_create(cancel);
-    lv_label_set_text(cl, "Iptal");
+    lv_label_set_text(cl, tr(Str::CANCEL));
     lv_obj_center(cl);
 
     lv_obj_t* ok = lv_button_create(actions);
@@ -202,7 +210,7 @@ void openNumpad() {
     styleActionButton(ok, kColAccent2);
     lv_obj_add_event_cb(ok, npOkCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* ol = lv_label_create(ok);
-    lv_label_set_text(ol, "Tamam");
+    lv_label_set_text(ol, tr(Str::OK));
     lv_obj_center(ol);
 }
 
@@ -245,9 +253,9 @@ void showSaved() {
     lv_obj_align(ok, LV_ALIGN_CENTER, 0, -16);
 
     lv_obj_t* lbl = lv_label_create(g_savedOverlay);
-    lv_label_set_text(lbl, "Kaydedildi");
+    lv_label_set_text(lbl, tr(Str::SAVED));
     lv_obj_set_style_text_color(lbl, lv_color_hex(kColText), 0);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(lbl, &mixn_font_18, 0);
     lv_obj_align(lbl, LV_ALIGN_CENTER, 0, 28);
 
     lv_timer_t* t = lv_timer_create(savedTimerCb, 900, nullptr);
@@ -286,7 +294,7 @@ void buildEntryScreen(bool animate) {
     lv_obj_set_style_pad_row(c, kGapTight, 0);
 
     lv_obj_t* name = lv_label_create(c);
-    lv_label_set_text(name, p.name);
+    lv_label_set_text(name, i18n::paramName(g_e.type));
     lv_obj_set_style_text_color(name, lv_color_hex(kColMuted), 0);
     lv_obj_set_style_text_font(name, fontLabel(), 0);
 
@@ -325,10 +333,10 @@ void buildEntryScreen(bool animate) {
 
     // ideal aralik ipucu
     char lo[16], hi[16];
-    mixn::formatValue(g_e.type, p.idealLow, lo, sizeof(lo));
-    mixn::formatValue(g_e.type, p.idealHigh, hi, sizeof(hi));
+    displayValue(g_e.type, p.idealLow, lo, sizeof(lo));
+    displayValue(g_e.type, p.idealHigh, hi, sizeof(hi));
     lv_obj_t* hint = lv_label_create(c);
-    lv_label_set_text_fmt(hint, "ideal  %s - %s %s", lo, hi, mixn::unitLabel(p.unit));
+    lv_label_set_text_fmt(hint, tr(Str::IDEAL_HINT_FMT), lo, hi, mixn::unitLabel(p.unit));
     lv_obj_set_style_text_color(hint, lv_color_hex(kColFaint), 0);
     lv_obj_set_style_text_font(hint, fontLabel(), 0);
 
@@ -350,7 +358,7 @@ void buildEntryScreen(bool animate) {
     stylePrimaryButton(save);
     lv_obj_add_event_cb(save, saveCb, LV_EVENT_CLICKED, nullptr);
     lv_obj_t* sl = lv_label_create(save);
-    lv_label_set_text(sl, LV_SYMBOL_SAVE "  Kaydet");
+    lv_label_set_text_fmt(sl, LV_SYMBOL_SAVE "  %s", tr(Str::SAVE));
     lv_obj_center(sl);
 
     refreshEntry();
@@ -382,7 +390,7 @@ void debugOpenEntry(int paramIndex) {
 void debugOpenNumpad() { debugNumpadImpl(); }
 
 lv_obj_t* buildNewTest() {
-    lv_obj_t* c = makeScreen("Yeni Test", /*showBack=*/true);
+    lv_obj_t* c = makeScreen(tr(Str::NEW_TEST), /*showBack=*/true);
 
     for (int i = 0; i < static_cast<int>(ParamType::COUNT); ++i) {
         const auto t = static_cast<ParamType>(i);
@@ -396,8 +404,8 @@ lv_obj_t* buildNewTest() {
                             reinterpret_cast<void*>(static_cast<intptr_t>(t)));
 
         lv_obj_t* lbl = lv_label_create(btn);
-        lv_label_set_text_fmt(lbl, "%s  -  %s", p.code, p.name);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
+        lv_label_set_text_fmt(lbl, "%s  -  %s", p.code, i18n::paramName(t));
+        lv_obj_set_style_text_font(lbl, &mixn_font_16, 0);
         lv_obj_center(lbl);
     }
 

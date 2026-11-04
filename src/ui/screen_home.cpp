@@ -52,7 +52,7 @@ lv_obj_t* section(lv_obj_t* parent, const char* title) {
     lv_obj_t* l = lv_label_create(p);
     lv_label_set_text(l, title);
     lv_obj_set_style_text_color(l, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(l, &mixn_font_14, 0);
     return p;
 }
 
@@ -120,7 +120,7 @@ lv_obj_t* lastTestChip(lv_obj_t* parent, ParamType type) {
 
     char buf[16];
     if (has) {
-        mixn::formatValue(type, r.value, buf, sizeof(buf));
+        displayValue(type, r.value, buf, sizeof(buf));
     } else {
         snprintf(buf, sizeof(buf), "-");
     }
@@ -142,8 +142,11 @@ lv_obj_t* buildHome() {
 
     // --- sekmeler ---
     lv_obj_t* tabs = bareBox(c, LV_FLEX_FLOW_ROW);
-    makeTab(tabs, LV_SYMBOL_LIST "  Ana Panel", /*active=*/true, ScreenId::Home);
-    makeTab(tabs, LV_SYMBOL_SETTINGS "  Ayarlar", /*active=*/false, ScreenId::Settings);
+    char buf[48];
+    snprintf(buf, sizeof(buf), LV_SYMBOL_LIST "  %s", tr(Str::TAB_DASHBOARD));
+    makeTab(tabs, buf, /*active=*/true, ScreenId::Home);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_SETTINGS "  %s", tr(Str::TAB_SETTINGS));
+    makeTab(tabs, buf, /*active=*/false, ScreenId::Settings);
 
     // --- Hizli Baslangic ---
     lv_obj_t* quick = lv_button_create(c);
@@ -153,7 +156,7 @@ lv_obj_t* buildHome() {
     lv_obj_add_event_cb(quick, navCb, LV_EVENT_CLICKED,
                         reinterpret_cast<void*>(static_cast<intptr_t>(ScreenId::NewTest)));
     lv_obj_t* ql = lv_label_create(quick);
-    lv_label_set_text(ql, LV_SYMBOL_PLAY "   Hizli Baslangic");
+    lv_label_set_text_fmt(ql, LV_SYMBOL_PLAY "   %s", tr(Str::QUICK_START));
     lv_obj_center(ql);
 
     // --- Son Testler (her parametre icin en son ne zaman olculdu) ---
@@ -165,22 +168,22 @@ lv_obj_t* buildHome() {
     }
 
     // --- Veri Yonetimi ---
-    lv_obj_t* dataP = section(c, "Veri Yonetimi");
+    lv_obj_t* dataP = section(c, tr(Str::SEC_DATA));
     lv_obj_t* drow = bareBox(dataP, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(drow, 6, 0);
-    lv_obj_t* histBtn = actionBtn(drow, LV_SYMBOL_REFRESH "  Gecmis", kColHistory,
-                                  ScreenId::History);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_REFRESH "  %s", tr(Str::HISTORY));
+    lv_obj_t* histBtn = actionBtn(drow, buf, kColHistory, ScreenId::History);
     lv_obj_set_height(histBtn, 34);
     lv_obj_set_flex_grow(histBtn, 1);
-    lv_obj_t* graphBtn = actionBtn(drow, LV_SYMBOL_BARS "  Grafik", kColGraph,
-                                   ScreenId::Graph);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_BARS "  %s", tr(Str::GRAPH));
+    lv_obj_t* graphBtn = actionBtn(drow, buf, kColGraph, ScreenId::Graph);
     lv_obj_set_height(graphBtn, 34);
     lv_obj_set_flex_grow(graphBtn, 1);
 
     // --- Kontrol ---
-    lv_obj_t* ctrlP = section(c, "Kontrol");
-    lv_obj_t* stir = actionBtn(ctrlP, LV_SYMBOL_LOOP "  Karistirici", kColSurface2,
-                               ScreenId::Stir);
+    lv_obj_t* ctrlP = section(c, tr(Str::SEC_CONTROL));
+    snprintf(buf, sizeof(buf), LV_SYMBOL_LOOP "  %s", tr(Str::STIRRER));
+    lv_obj_t* stir = actionBtn(ctrlP, buf, kColSurface2, ScreenId::Stir);
     lv_obj_set_height(stir, 34);
     lv_obj_set_width(stir, lv_pct(100));
     lv_obj_set_style_border_width(stir, 1, 0);

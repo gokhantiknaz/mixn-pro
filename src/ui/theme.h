@@ -28,7 +28,7 @@ constexpr uint32_t kColLow     = 0xF2A73E;  // dusuk  - doygun amber
 constexpr uint32_t kColIdeal   = 0x37D183;  // ideal  - canli yesil
 constexpr uint32_t kColHigh    = 0xEF5350;  // yuksek - net kirmizi
 
-// ---- Olcek (240x320 icin) ----
+// ---- Olcek (320x480 dikey) ----
 constexpr int kPadScreen = 12;   // ekran ic bosluk
 constexpr int kGap       = 10;   // bloklar arasi
 constexpr int kGapTight  = 6;    // blok ici
@@ -37,11 +37,13 @@ constexpr int kRowH      = 46;   // standart buton yuksekligi
 constexpr int kRowHSm    = 40;   // kompakt buton
 
 // ---- Tipografi rolleri (boyut + renk ile hiyerarsi; tek agirlik) ----
+// 14-20 px: mixn_font_* (tools/gen_fonts.sh, tr/de harfli) - cevrilen metin bunlarla.
+// 28/42 px: LVGL'in hazir ASCII fontu - SADECE rakam, birim, "MixN", ikon.
 inline const lv_font_t* fontDisplay() { return &lv_font_montserrat_42; }  // buyuk deger
 inline const lv_font_t* fontH1()      { return &lv_font_montserrat_28; }
-inline const lv_font_t* fontH2()      { return &lv_font_montserrat_20; }  // ekran/bolum basligi
-inline const lv_font_t* fontBody()    { return &lv_font_montserrat_16; }  // buton, satir
-inline const lv_font_t* fontLabel()   { return &lv_font_montserrat_14; }  // birim, tarih, ipucu
+inline const lv_font_t* fontH2()      { return &mixn_font_20; }  // ekran/bolum basligi
+inline const lv_font_t* fontBody()    { return &mixn_font_16; }  // buton, satir
+inline const lv_font_t* fontLabel()   { return &mixn_font_14; }  // birim, tarih, ipucu
 
 void themeInit();
 

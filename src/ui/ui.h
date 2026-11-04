@@ -1,6 +1,7 @@
 #pragma once
 #include <lvgl.h>
 
+#include "i18n/i18n.h"
 #include "model/parameter.h"
 
 #include <time.h>
@@ -14,7 +15,7 @@ class TimeService;
 
 namespace ui {
 
-enum class ScreenId { Home, NewTest, History, Graph, Settings, Stir };
+enum class ScreenId { Home, NewTest, History, Graph, Settings, Stir, Language };
 
 // LVGL temasi + ilk ekran. Isaretcilerin hepsi yasam boyu gecerli olmali.
 void init(mixn::TestStore* store, mixn::Settings* settings,
@@ -34,9 +35,21 @@ mixn::TimeService& timeService();
 // Kayit icin zaman damgasi: saat ayarliysa now(), degilse 0.
 time_t nowTs();
 
-// Deger / birim gosterimi. Tum parametreler ppm.
+// Deger / birim gosterimi. Deger aktif dilin ondalik ayiricisiyla (8,4 / 8.4).
 int displayValue(mixn::ParamType t, float value, char* out, int cap);
 const char* displayUnit(mixn::ParamType t);
+
+// Zaman damgasi -> aktif dilin tarih bicimi (kind: i18n::dateFormat). ts<=0 -> false.
+bool formatTs(time_t ts, char* out, int cap, int kind);
+
+// Yuzde metni, dile gore: "%65" (tr), "65%" (en), "65 %" (de).
+void formatPercent(int v, char* out, int cap);
+
+// Dili degistirir, kaydeder, arayuzu yeniden kurar.
+void applyLanguage(i18n::Lang l);
+
+using i18n::Str;
+using i18n::tr;
 
 // Sadece -D MIXN_TOUR ile taniml (tour.cpp). Headless Wokwi gorsel QA.
 void startTour();

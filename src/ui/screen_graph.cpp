@@ -42,7 +42,7 @@ void paramCb(lv_event_t* e) {
 }  // namespace
 
 lv_obj_t* buildGraph() {
-    lv_obj_t* c = makeScreen("Grafik", /*showBack=*/true);
+    lv_obj_t* c = makeScreen(tr(Str::GRAPH), /*showBack=*/true);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 8, 0);
@@ -60,7 +60,7 @@ lv_obj_t* buildGraph() {
     lv_obj_set_style_border_width(bm, 0, 0);
     lv_obj_set_style_pad_all(bm, 0, 0);
     lv_obj_set_style_pad_gap(bm, 4, 0);
-    lv_obj_set_style_text_font(bm, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(bm, &mixn_font_14, LV_PART_ITEMS);
     lv_obj_set_style_radius(bm, 6, LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(bm, LV_OPA_COVER, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(bm, lv_color_hex(kColSurface), LV_PART_ITEMS);
@@ -79,8 +79,10 @@ lv_obj_t* buildGraph() {
 
     if (n < 2) {
         lv_obj_t* msg = lv_label_create(c);
-        lv_label_set_text(msg, n == 0 ? "Bu parametre icin kayit yok"
-                                      : "Grafik icin en az 2 olcum gerekir");
+        lv_label_set_text(msg, tr(n == 0 ? Str::GRAPH_EMPTY : Str::GRAPH_NEED_TWO));
+        lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(msg, lv_pct(100));
+        lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(msg, lv_color_hex(kColMuted), 0);
         lv_obj_set_style_pad_top(msg, 40, 0);
         return lv_obj_get_parent(c);
@@ -155,19 +157,19 @@ lv_obj_t* buildGraph() {
     char v[16];
     displayValue(type, last.value, v, sizeof(v));
     lv_obj_t* lastLbl = lv_label_create(row);
-    lv_label_set_text_fmt(lastLbl, "Son: %s %s  -  %s", v, displayUnit(type),
-                          mixn::statusLabel(st));
+    lv_label_set_text_fmt(lastLbl, tr(Str::GRAPH_LAST_FMT), v, displayUnit(type),
+                          i18n::statusName(st));
     lv_obj_set_style_text_color(lastLbl, statusColor(st), 0);
-    lv_obj_set_style_text_font(lastLbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(lastLbl, &mixn_font_16, 0);
 
     char lo[16], hi[16];
-    mixn::formatValue(type, dmin, lo, sizeof(lo));
-    mixn::formatValue(type, dmax, hi, sizeof(hi));
+    displayValue(type, dmin, lo, sizeof(lo));
+    displayValue(type, dmax, hi, sizeof(hi));
     lv_obj_t* rng = lv_label_create(row);
-    lv_label_set_text_fmt(rng, "%u olcum  -  aralik %s - %s %s",
+    lv_label_set_text_fmt(rng, tr(Str::GRAPH_RANGE_FMT),
                           static_cast<unsigned>(n), lo, hi, displayUnit(type));
     lv_obj_set_style_text_color(rng, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(rng, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(rng, &mixn_font_14, 0);
 
     return lv_obj_get_parent(c);
 }

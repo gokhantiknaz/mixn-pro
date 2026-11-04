@@ -1,6 +1,7 @@
 #include "ui/ui.h"
 
 #include <Arduino.h>
+#include <stdio.h>
 
 #include "hal/buzzer.h"
 #include "hal/display.h"
@@ -21,6 +22,7 @@ lv_obj_t* buildHistory();
 lv_obj_t* buildGraph();
 lv_obj_t* buildSettings();
 lv_obj_t* buildStir();
+lv_obj_t* buildLanguage();
 
 namespace {
 mixn::TestStore* g_store = nullptr;
@@ -48,6 +50,7 @@ lv_obj_t* buildById(ScreenId id) {
         case ScreenId::Graph:    return buildGraph();
         case ScreenId::Settings: return buildSettings();
         case ScreenId::Stir:     return buildStir();
+        case ScreenId::Language: return buildLanguage();
         case ScreenId::Home:
         default:                 return buildHome();
     }
@@ -66,8 +69,7 @@ const char* batterySymbol(uint8_t pct) {
 void refreshHeader() {
     if (g_clockLabel) {
         char buf[16];
-        if (g_time && g_time->isSet() &&
-            mixn::TimeService::format(g_time->now(), buf, sizeof(buf), 0)) {
+        if (g_time && g_time->isSet() && formatTs(g_time->now(), buf, sizeof(buf), 0)) {
             lv_label_set_text(g_clockLabel, buf);
         } else {
             uint32_t s = millis() / 1000;  // saat ayarli degil: calisma suresi
@@ -77,9 +79,11 @@ void refreshHeader() {
     if (g_batLabel) {
         if (hal::batteryValid()) {
             uint8_t pct = hal::batteryPercent();
-            lv_label_set_text_fmt(g_batLabel, "%s %u%%",
+            char p[12];
+            formatPercent(pct, p, sizeof(p));
+            lv_label_set_text_fmt(g_batLabel, "%s %s",
                                   hal::batteryCharging() ? LV_SYMBOL_CHARGE : batterySymbol(pct),
-                                  pct);
+                                  p);
             lv_obj_set_style_text_color(
                 g_batLabel, lv_color_hex(g_batLow ? kColHigh : kColMuted), 0);
         } else {
@@ -89,7 +93,9 @@ void refreshHeader() {
     }
     if (g_stirIcon && g_stir) {
         if (g_stir->isSpinning()) {
-            lv_label_set_text_fmt(g_stirIcon, LV_SYMBOL_LOOP " %u%%", g_stir->speed());
+            char p[12];
+            formatPercent(g_stir->speed(), p, sizeof(p));
+            lv_label_set_text_fmt(g_stirIcon, LV_SYMBOL_LOOP " %s", p);
             lv_obj_set_style_text_color(g_stirIcon, lv_color_hex(kColAccent2), 0);
             lv_obj_clear_flag(g_stirIcon, LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -105,8 +111,15 @@ void init(mixn::TestStore* store, mixn::Settings* settings,
     g_settings = settings;
     g_stir = stir;
     g_time = time;
+    i18n::setLang(i18n::langFromIndex(settings->language(static_cast<uint8_t>(i18n::defaultLang()))));
     themeInit();
-    open(ScreenId::Home);
+    // Ilk acilis: dil hic secilmediyse once dil secici.
+    open(settings->languageChosen() ? ScreenId::Home : ScreenId::Language);
+}
+
+void applyLanguage(i18n::Lang l) {
+    i18n::setLang(l);
+    if (g_settings) g_settings->setLanguage(static_cast<uint8_t>(l));
 }
 
 void tick() {
@@ -150,7 +163,20 @@ mixn::TimeService& timeService() { return *g_time; }
 time_t nowTs() { return (g_time && g_time->isSet()) ? g_time->now() : 0; }
 
 int displayValue(mixn::ParamType t, float value, char* out, int cap) {
-    return mixn::formatValue(t, value, out, cap);
+    const int n = mixn::formatValue(t, value, out, cap);
+    i18n::localizeNumber(out);
+    return n;
+}
+
+bool formatTs(time_t ts, char* out, int cap, int kind) {
+    if (ts <= 0 || !out || cap <= 0) return false;
+    struct tm t;
+    localtime_r(&ts, &t);
+    return strftime(out, cap, i18n::dateFormat(kind), &t) > 0;
+}
+
+void formatPercent(int v, char* out, int cap) {
+    snprintf(out, cap, tr(Str::PERCENT_FMT), v);
 }
 
 const char* displayUnit(mixn::ParamType t) {
@@ -172,14 +198,19 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     lv_obj_set_style_bg_opa(hdr, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(hdr, 0, 0);
     lv_obj_set_style_border_width(hdr, 0, 0);
-    lv_obj_set_style_pad_all(hdr, 0, 0);
+    lv_obj_set_style_pad_left(hdr, showBack ? 2 : 10, 0);
+    lv_obj_set_style_pad_right(hdr, 6, 0);
+    lv_obj_set_style_pad_ver(hdr, 0, 0);
+    lv_obj_set_style_pad_column(hdr, 4, 0);
     lv_obj_remove_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+    // [geri] [baslik - kalan genislik, sigmazsa "..."] [karistirici pil saat]
+    lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
 
-    int titleX = 10;
     if (showBack) {
         lv_obj_t* b = lv_button_create(hdr);
         lv_obj_set_size(b, 30, 30);
-        lv_obj_align(b, LV_ALIGN_LEFT_MID, 2, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_set_style_pad_all(b, 0, 0);
@@ -188,19 +219,19 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
         lv_obj_set_style_text_color(bl, lv_color_hex(kColAccent2), 0);
         lv_obj_center(bl);
         lv_obj_add_event_cb(b, backEventCb, LV_EVENT_CLICKED, nullptr);
-        titleX = 36;
     }
 
     lv_obj_t* t = lv_label_create(hdr);
     lv_label_set_text(t, title);
     lv_obj_set_style_text_color(t, lv_color_hex(kColText), 0);
-    lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, titleX, 0);
+    lv_obj_set_style_text_font(t, &mixn_font_16, 0);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(t, 0);
+    lv_obj_set_flex_grow(t, 1);
 
     // sag kume: [karistirici] [pil] [saat] - gizlenenler daralir
     lv_obj_t* rt = lv_obj_create(hdr);
     lv_obj_set_size(rt, LV_SIZE_CONTENT, 34);
-    lv_obj_align(rt, LV_ALIGN_RIGHT_MID, -6, 0);
     lv_obj_set_style_bg_opa(rt, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(rt, 0, 0);
     lv_obj_set_style_pad_all(rt, 0, 0);
@@ -211,16 +242,16 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     lv_obj_set_style_pad_column(rt, 7, 0);
 
     g_stirIcon = lv_label_create(rt);
-    lv_obj_set_style_text_font(g_stirIcon, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(g_stirIcon, &mixn_font_14, 0);
     lv_obj_add_flag(g_stirIcon, LV_OBJ_FLAG_HIDDEN);
 
     g_batLabel = lv_label_create(rt);
     lv_obj_set_style_text_color(g_batLabel, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(g_batLabel, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(g_batLabel, &mixn_font_14, 0);
 
     g_clockLabel = lv_label_create(rt);
     lv_obj_set_style_text_color(g_clockLabel, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(g_clockLabel, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(g_clockLabel, &mixn_font_14, 0);
 
     refreshHeader();
 
