@@ -56,8 +56,8 @@ uint8_t batteryPercent() {
 
 bool batteryLow() { return batteryValid() && batteryPercent() < 15; }
 
-// Vendor 08_battery_test HIGH okumayi "Charging" olarak gosteriyor (isim CHG_N
-// olsa da). TODO(donanim): USB takili/cekili iken gercek kartta dogrula.
+// HIGH = sarj ediyor: IP4054 CHRG (sarjda LOW) bir N-MOSFET (Q8) ile terslenip
+// CHG_N'ye geliyor (sema V1.2 s.5; vendor 08_battery_test de ayni).
 bool batteryCharging() { return expanderRead(exio::kChgN); }
 
 }  // namespace hal

@@ -15,9 +15,9 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 | P9 | Motor pini | GPIO12 (UART1 Grove RXD), LEDC 25 kHz 8 bit, kanal 2. Yedek GPIO13. | 02.11.2026 |
 | P10 | Ses | Ayri buzzer yok; karttaki I2S hoparlor amfisi (14/15/16, acma PCF8574 P0) + kucuk hoparlor. | 02.11.2026 |
 | P11 | Toolchain | Resmi espressif32 platformu (Arduino core 2.0.17) + Arduino_GFX 1.4.9 sabit. pioarduino (core 3.x) harici zip oldugu icin simdilik kullanilmadi. | 02.11.2026 |
+| P12 | Guc | Pille de calisir: tek 1S LiPo (~2000 mAh, korumali) + SW1 ana anahtar -> kart J14 + MT3608 (6.0 V) -> motor. Kartta boost yok, motor kart icinden beslenmez. Sema: `docs/wiring.html`. | 03.11.2026 |
 
 ## Acik konular
 
-- Kartin LiPo sarj devresi ESP icin ayri TP4056'yi gereksiz kiliyor mu?
 - Ilk kart testinde dogrulanacaklar listesi: CLAUDE.md "Durum".
 - LittleFS bolum boyutu (su an `default_16MB.csv`).

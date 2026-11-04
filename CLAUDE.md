@@ -15,11 +15,12 @@ Kontrol edilen tek dış donanım: karıştırıcı motoru (aç/kapa, PWM).
 1. Ekran görüntüsü düzgün mü (yön, renk/BGR, ayna). Rotation 0 = vendor varsayılanı.
 2. Dokunmatik koordinatları ekranla hizalı mı; CST826 `begin()` logu.
 3. Pil gerilimi multimetreyle karşılaştır (`power.cpp` `kDivider` ≈1.488).
-4. Şarj göstergesi (PCF8574 P2) USB takılı/çekili iken doğru mu — polarite belirsiz.
+4. Şarj göstergesi (PCF8574 P2) USB takılı/çekili iken doğru mu (şemaya göre HIGH = şarj).
 5. Pil takılı değilken pil göstergesi ne gösteriyor (şarj çıkışı ~4.2 V → %100 görünebilir).
 6. Hoparlörden bip (I2S + amfi P0), açılışta "pat" sesi var mı.
 7. RTC (BL8563) okunuyor mu; pil takılıyken saat korunuyor mu.
-8. Motor IO12 PWM: açılışta motor kıpırdamamalı.
+8. Motor IO12 PWM: açılışta motor kıpırdamamalı. J7 uç sırası ve motor devresi:
+   `docs/wiring.html` (bölüm 04 doğrulama, sonda ilk çalıştırma sırası).
 
 ## Donanım: Open Nextion ONX3248G035 (3.5" Genius serisi)
 
@@ -43,7 +44,7 @@ open-nextion-app-store.nextion.tech/devices/onx3248g035/
 | CST826 dokunmatik | I2C 0x15 |
 | PCF8574 IO genişletici | I2C 0x38 |
 | BL8563 RTC (PCF8563 uyumlu) | aynı I2C hattı · RTC_INT = PCF8574 P1 |
-| Pil ADC | GPIO4, bölücü üst 1.05 MΩ / alt 2.15 MΩ (oran ≈1.488) |
+| Pil ADC | GPIO4, bölücü: vendor kodu 1.05M/2.15M (≈1.488), şema V1.2 1M/2.2M (≈1.455) — kodda vendor değeri |
 | microSD (SDMMC 1-bit) | CLK 11, CMD 10, D0 9 · CS = PCF8574 P7 |
 | Hoparlör I2S | BCLK 14, DATA 15, LRCLK 16 · amfi kontrol = PCF8574 P0 |
 | PDM mikrofon | CLK 19, DATA 20 |
@@ -51,7 +52,8 @@ open-nextion-app-store.nextion.tech/devices/onx3248g035/
 | UART0 | TX 43, RX 44 (USB-seri ile ortak, aynı anda kullanılamaz) |
 | UART1 (Grove) | TX 13, RX 12 |
 
-PCF8574 bitleri: P0 I2S_CTRL, P1 RTC_INT, P2 CHG_N (şarj durumu), P3 CAM_PWDN,
+PCF8574 bitleri: P0 I2S_CTRL, P1 RTC_INT, P2 CHG_N (şarj durumu, HIGH = şarj ediyor —
+IP4054 CHRG bir N-MOSFET ile terslenmiş), P3 CAM_PWDN,
 P6 LCD_RST, P7 SDCS. Byte bazlı yazılır → bir biti değiştirirken diğerlerini koru
 (önbellekli durum byte'ı kullan); varsayılan hepsi HIGH.
 
@@ -75,12 +77,23 @@ ortak. Kamera ve mikrofon kullanılmadığı için bu pinler serbest sayılır.
 - 16 MB flash → OTA için yer var (Faz 2'de değerlendirilebilir).
 - Mekanik: montaj delikleri dişsiz, USB-C girintili (kullanıcı yorumu, kutu tasarımında dikkat).
 
-### Dış devre (eski projeden aynen)
+### Kartın güç yolu (şema V1.2)
 
-Motor RF-500 6V 3500RPM, MOSFET + 1N5822 flyback + ~220 Ω gate direnci, motor için ayrı
-MT3608 (6 V). Devre: `../mixn/docs/wiring.html#motor`, Nextion kablolaması
-`../mixn/docs/nextion-s3-wiring.html`. Kartın kendi LiPo şarj devresi var → ESP için ayrı
-TP4056 gerekmeyebilir — doğrulanacak.
+- **Boost yok.** USB VBUS → B5819 diyot → VOUT; pil (J14, MX1.25) → KF2301 P-MOSFET → VOUT
+  (USB varken pil ayrılır). VOUT → kart anahtarı S3 → VSYS → LC2201 buck → 3.3 V.
+  Pille çalışırken kartta 5 V yok; VSYS = pil gerilimi, sadece FPC'den çıkar → motor
+  kartın içinden beslenemez.
+- Şarj: IP4054 lineer, ~300 mA (R52 3.3 kΩ). RTC yedek pili (J3) BAT54C diyotla → **şarj
+  edilmez**, CR pil kullan.
+- UART0 soketi J6 (XH2.54-4P) 5V ucu diyotla VBUS'a bağlı → klasik Nextion gibi 5 V girişi.
+- Hoparlör amfisi NS4168 (VSYS'ten beslenir).
+
+### Dış devre: motor (`docs/wiring.html`)
+
+1S LiPo (~2000 mAh, korumalı) → SW1 ana anahtar → (a) kart J14 BAT, (b) MT3608 → 6.0 V →
+RF-500 motor, IRLZ44N low-side + 1N5822 flyback + 220 Ω gate + 10 kΩ pull-down. PWM: J7
+Grove soketi RX ucu (GPIO12). Kartın S3 anahtarı hep açık; motor akımı kart soketlerinden
+geçmez, yıldız toprak BT1 (−).
 
 ## Yazılım
 
