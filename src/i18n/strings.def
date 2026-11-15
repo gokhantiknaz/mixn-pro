@@ -41,6 +41,12 @@ MIXN_STR(STIRRER,         "Karıştırıcı",       "Stirrer",           "Rühre
 
 MIXN_STR(DOSE,            "Dozaj",             "Dosing",            "Dosierung")
 
+MIXN_STR(SEC_STATUS,      "Son Durum",         "Latest",            "Aktueller Stand")
+MIXN_STR(REL_TODAY,       "bugün",             "today",             "heute")
+MIXN_STR(REL_YESTERDAY,   "dün",               "1 day",             "1 Tag")
+MIXN_STR(REL_DAYS_FMT,    "%u gün",            "%u days",           "%u Tage")
+MIXN_STR(REL_WEEKS_FMT,   "%u hafta",          "%u wk",             "%u Wo.")
+
 // ---- yeni test ----
 MIXN_STR(NEW_TEST,        "Yeni Test",         "New Test",          "Neuer Test")
 MIXN_STR(IDEAL_HINT_FMT,  "ideal  %s - %s %s", "ideal  %s - %s %s", "ideal  %s - %s %s")

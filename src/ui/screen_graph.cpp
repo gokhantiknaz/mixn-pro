@@ -96,6 +96,11 @@ void paramCb(lv_event_t* e) {
 
 }  // namespace
 
+void openGraphFor(ParamType t) {
+    g_param = static_cast<int>(t);
+    open(ScreenId::Graph);
+}
+
 lv_obj_t* buildGraph() {
     lv_obj_t* c = makeScreen(tr(Str::GRAPH), /*showBack=*/true);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,

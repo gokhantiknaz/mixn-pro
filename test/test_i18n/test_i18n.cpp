@@ -140,6 +140,23 @@ void test_date_and_percent_formats() {
     TEST_ASSERT_EQUAL_STRING("65 %", b);
 }
 
+void test_relative_days() {
+    char b[24];
+    TEST_ASSERT_TRUE(i18n::relativeDays(0, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_STRING("bugün", b);
+    TEST_ASSERT_TRUE(i18n::relativeDays(1, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_STRING("dün", b);
+    TEST_ASSERT_TRUE(i18n::relativeDays(5, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_STRING("5 gün", b);
+    TEST_ASSERT_TRUE(i18n::relativeDays(15, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_STRING("2 hafta", b);
+    TEST_ASSERT_FALSE(i18n::relativeDays(60, b, sizeof(b)));
+    TEST_ASSERT_FALSE(i18n::relativeDays(-1, b, sizeof(b)));
+    i18n::setLang(Lang::DE);
+    TEST_ASSERT_TRUE(i18n::relativeDays(13, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_STRING("13 Tage", b);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_all_strings_present);
@@ -148,5 +165,6 @@ int main(int, char**) {
     RUN_TEST(test_lang_switch_and_names);
     RUN_TEST(test_number_localization);
     RUN_TEST(test_date_and_percent_formats);
+    RUN_TEST(test_relative_days);
     return UNITY_END();
 }

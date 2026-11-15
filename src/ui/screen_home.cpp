@@ -1,9 +1,12 @@
 #include <lvgl.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
+#include "model/dosing.h"
 #include "model/parameter.h"
 #include "model/record.h"
+#include "services/settings.h"
 #include "services/test_store.h"
 #include "services/time_service.h"
 #include "ui/theme.h"
@@ -92,43 +95,138 @@ lv_obj_t* makeTab(lv_obj_t* parent, const char* text, bool active, ScreenId targ
     return t;
 }
 
-// Bir parametre icin kompakt "son ne zaman" rozeti: nokta + kod + kisa sure,
-// dikey mini kart. Tam satir yerine (yer tasarrufu) tek sirada 5 tanesi yan yana.
-lv_obj_t* lastTestChip(lv_obj_t* parent, ParamType type) {
+// ---- Son Durum paneli ----
+// Her parametre icin tek satir: durum noktasi, kod, son deger, onceki olcume gore
+// ok, gecen sure (10 gunden eskiyse amber + uyari), sagda eklenecek ml ya da hedefte.
+// Satira dokununca o parametrenin grafigi acilir.
+
+constexpr int kStaleDays = 10;  // bu kadar gun test yoksa "eski" (tum parametreler)
+constexpr int kStatusRowH = 31;  // 5 satir ana ekrana tam sigiyor (olculdu: 16 px bos kaliyordu)
+
+// Takvim gunu farki (yerel saat): dun 23:00 -> bugun 08:00 = 1 gun.
+int daysBetween(time_t from, time_t to) {
+    struct tm a, b;
+    localtime_r(&from, &a);
+    localtime_r(&to, &b);
+    a.tm_hour = b.tm_hour = 12;  // DST kaymasina karsi gun ortasi
+    a.tm_min = b.tm_min = a.tm_sec = b.tm_sec = 0;
+    const double d = difftime(mktime(&b), mktime(&a)) / 86400.0;
+    return static_cast<int>(d + (d >= 0 ? 0.5 : -0.5));
+}
+
+void statusRowCb(lv_event_t* e) {
+    openGraphFor(static_cast<ParamType>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
+}
+
+lv_obj_t* cell(lv_obj_t* row, const char* txt, uint32_t color, int width,
+               lv_text_align_t align = LV_TEXT_ALIGN_LEFT) {
+    lv_obj_t* l = lv_label_create(row);
+    lv_label_set_text(l, txt);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_obj_set_style_text_font(l, fontLabel(), 0);
+    lv_obj_set_style_text_align(l, align, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+    if (width > 0) lv_obj_set_width(l, width);
+    return l;
+}
+
+void statusRow(lv_obj_t* parent, ParamType type) {
     const ParamInfo& p = mixn::paramInfo(type);
 
-    lv_obj_t* chip = lv_obj_create(parent);
-    lv_obj_set_size(chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(chip, 0, 0);
-    lv_obj_set_style_pad_all(chip, 0, 0);
-    lv_obj_remove_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+    lv_obj_t* row = lv_button_create(parent);
+    lv_obj_set_size(row, lv_pct(100), kStatusRowH);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(kColSurface2), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(row, 0, 0);
+    lv_obj_set_style_radius(row, 6, 0);
+    lv_obj_set_style_pad_hor(row, 4, 0);
+    lv_obj_set_style_pad_ver(row, 0, 0);
+    lv_obj_set_style_pad_column(row, 6, 0);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(chip, 1, 0);
+    lv_obj_add_event_cb(row, statusRowCb, LV_EVENT_CLICKED,
+                        reinterpret_cast<void*>(static_cast<intptr_t>(type)));
 
-    Record r;
-    const bool has = store().recentOfType(type, &r, 1) > 0;
-    const lv_color_t textColor =
-        has ? statusColor(mixn::paramStatus(type, r.value)) : lv_color_hex(kColFaint);
+    Record recs[2];
+    const size_t n = store().recentOfType(type, recs, 2);  // eski -> yeni
+    const bool has = n > 0;
+    const Record& last = recs[n > 0 ? n - 1 : 0];
 
-    lv_obj_t* code = lv_label_create(chip);
-    lv_label_set_text(code, p.code);
-    lv_obj_set_style_text_color(code, textColor, 0);
-    lv_obj_set_style_text_font(code, fontLabel(), 0);
+    lv_obj_t* dot = lv_obj_create(row);
+    lv_obj_set_size(dot, 9, 9);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_set_style_bg_color(dot, has ? statusColor(mixn::paramStatus(type, last.value))
+                                       : lv_color_hex(kColSurface2), 0);
+    lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
 
-    char buf[16];
+    lv_obj_t* code = cell(row, p.code, kColText, 34);
+    lv_obj_set_style_text_font(code, fontBody(), 0);
+
+    char buf[32];
     if (has) {
-        displayValue(type, r.value, buf, sizeof(buf));
+        const int k = displayValue(type, last.value, buf, sizeof(buf));
+        snprintf(buf + k, sizeof(buf) - k, " %s", displayUnit(type));
     } else {
         snprintf(buf, sizeof(buf), "-");
     }
-    lv_obj_t* val = lv_label_create(chip);
-    lv_label_set_text(val, buf);
-    lv_obj_set_style_text_color(val, lv_color_hex(has ? kColText : kColFaint), 0);
-    lv_obj_set_style_text_font(val, fontLabel(), 0);
-    return chip;
+    lv_obj_t* val = cell(row, buf, has ? kColText : kColFaint, 1);
+    lv_obj_set_flex_grow(val, 1);
+
+    // onceki ayni tip olcume gore yon (notr renk: iyi/kotu yorumu yok)
+    const char* trend = "";
+    if (n == 2) {
+        trend = recs[1].value > recs[0].value   ? LV_SYMBOL_UP
+                : recs[1].value < recs[0].value ? LV_SYMBOL_DOWN
+                                                : LV_SYMBOL_MINUS;
+    }
+    cell(row, trend, kColFaint, 12, LV_TEXT_ALIGN_CENTER);
+
+    // gecen sure
+    buf[0] = '\0';
+    bool stale = false;
+    const time_t now = nowTs();
+    if (has && last.ts > 0 && now > 0) {
+        const int days = daysBetween(static_cast<time_t>(last.ts), now);
+        stale = days >= kStaleDays;
+        if (!i18n::relativeDays(days, buf, sizeof(buf))) formatTs(last.ts, buf, sizeof(buf), 1);
+    } else if (has && last.ts > 0) {
+        formatTs(last.ts, buf, sizeof(buf), 1);  // saat ayarli degil: tarih
+    }
+    if (stale) {
+        char t[40];
+        snprintf(t, sizeof(t), LV_SYMBOL_WARNING " %s", buf);
+        cell(row, t, kColLow, 70, LV_TEXT_ALIGN_RIGHT);
+    } else {
+        cell(row, buf, kColMuted, 70, LV_TEXT_ALIGN_RIGHT);
+    }
+
+    // dozaj: KH/Ca/Mg, hacim + urun ayarliysa; hedefteyse onay isareti
+    buf[0] = '\0';
+    uint32_t col = kColAccent2;
+    if (has && mixn::isDosable(type)) {
+        mixn::Settings& cfg = settings();
+        const float target = cfg.target(type);
+        if (last.value >= target) {
+            if (mixn::paramStatus(type, last.value) != mixn::Status::High) {
+                snprintf(buf, sizeof(buf), LV_SYMBOL_OK);
+                col = kColIdeal;
+            }
+        } else {
+            const float ml = mixn::doseMl(last.value, target, cfg.activeMlPer100L(type),
+                                          cfg.tankLiters());
+            if (ml > 0.0f) {
+                char num[16];
+                snprintf(num, sizeof(num), "%.*f", ml < 10.0f ? 1 : 0, static_cast<double>(ml));
+                i18n::localizeNumber(num);
+                snprintf(buf, sizeof(buf), "+%s ml", num);
+            }
+        }
+    }
+    cell(row, buf, col, 56, LV_TEXT_ALIGN_RIGHT);
 }
 
 }  // namespace
@@ -160,12 +258,11 @@ lv_obj_t* buildHome() {
     lv_label_set_text_fmt(ql, LV_SYMBOL_PLAY "   %s", tr(Str::QUICK_START));
     lv_obj_center(ql);
 
-    // --- Son Testler (her parametre icin en son ne zaman olculdu) ---
-    lv_obj_t* lastRow = bareBox(c, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(lastRow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    // --- Son Durum ---
+    lv_obj_t* statusP = section(c, tr(Str::SEC_STATUS));
+    lv_obj_set_style_pad_row(statusP, 0, 0);
     for (int i = 0; i < static_cast<int>(ParamType::COUNT); ++i) {
-        lastTestChip(lastRow, static_cast<ParamType>(i));
+        statusRow(statusP, static_cast<ParamType>(i));
     }
 
     // --- Veri Yonetimi ---

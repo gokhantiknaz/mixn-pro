@@ -26,6 +26,7 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 | P19 | v1'den tasinanlar | Acilis animasyonu (girdap, 2.5 sn, dokununca atlar; dil secilmemisse sonra dil secici). Karistirici: elle Baslat 3 dk sonra kendiliginden durur, "2 dk Karistir" butonu, halkada geri sayim, son hiz NVS `stirspd`. Gecmis: "Tumu" kaldirildi, en fazla 60 satir, liste ustten acilir. Grafik: nokta degerleri (en fazla 10 nokta). Adim: Mg 5 ppm, NO3 0.1 ppm. | 13.11.2026 |
 | P20 | Arka isik | GPIO6 kart icinde LCD arka isik surucusune bagli, dis konnektorde (FPC) yok -> parlaklik ayarini kaldirmak dis pin kazandirmaz, PWM kaliyor. | 13.11.2026 |
 | P21 | Kayit | 1000 kayit (tum parametreler toplam), `Record` 16 bayt: not alani kaldirildi (arayuzde not girisi yoktu), ts 32 bit. Dosyaya sona eklenir, 1000+100 satiri asinca en yeni 1000 ile yeniden yazilir (../mixn v1 29.09 ile ayni). Eski notlu satirlar okunur, not yok sayilir. Ana ekran butonu "Hizli Baslangic" -> "Yeni Kayit" (v1 ile ayni). | 15.11.2026 |
+| P22 | Ana ekran | Rozet satiri yerine "Son Durum" paneli: her parametre icin durum noktasi, son deger, onceki olcume gore ok, gecen sure (bugun/dun/N gun/N hafta, 60+ gun tarih), 10+ gun test yoksa amber uyari (tum parametreler), KH/Ca/Mg icin eklenecek ml ya da hedefte isareti. Satira dokununca o parametrenin grafigi. | 15.11.2026 |
 
 ## Acik konular
 

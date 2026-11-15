@@ -31,6 +31,7 @@ void tick();
 
 void open(ScreenId id);
 void back();  // ana ekrana doner
+void openGraphFor(mixn::ParamType t);  // Grafik, bu parametre secili
 
 mixn::TestStore& store();
 mixn::Settings& settings();

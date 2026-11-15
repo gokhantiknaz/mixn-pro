@@ -1,5 +1,7 @@
 #include "i18n/i18n.h"
 
+#include <stdio.h>
+
 namespace i18n {
 
 namespace {
@@ -82,6 +84,20 @@ const char* dateFormat(int kind) {
         case 3:  return en ? "%d/%m/%Y" : "%d.%m.%Y";
         default: return en ? "%d/%m/%Y %H:%M" : "%d.%m.%Y %H:%M";
     }
+}
+
+bool relativeDays(int days, char* out, int cap) {
+    if (!out || cap <= 0 || days < 0 || days >= 60) return false;
+    if (days == 0) {
+        snprintf(out, cap, "%s", tr(Str::REL_TODAY));
+    } else if (days == 1) {
+        snprintf(out, cap, "%s", tr(Str::REL_YESTERDAY));
+    } else if (days < 14) {
+        snprintf(out, cap, tr(Str::REL_DAYS_FMT), static_cast<unsigned>(days));
+    } else {
+        snprintf(out, cap, tr(Str::REL_WEEKS_FMT), static_cast<unsigned>(days / 7));
+    }
+    return true;
 }
 
 }  // namespace i18n

@@ -42,4 +42,8 @@ void localizeNumber(char* s);
 // tr/de: 24.08 / 24.08.2026, en: 24/08 / 24/08/2026.
 const char* dateFormat(int kind);
 
+// Gecen sure, kisa: 0 -> "bugun", 1 -> "dun", 2..13 -> "5 gun", 14..59 -> "3 hafta".
+// 60+ gun ya da days < 0 icin false (cagiran tarih yazar).
+bool relativeDays(int days, char* out, int cap);
+
 }  // namespace i18n
