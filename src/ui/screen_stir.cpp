@@ -1,5 +1,6 @@
 #include <lvgl.h>
 
+#include "services/settings.h"
 #include "services/stir.h"
 #include "ui/theme.h"
 #include "ui/ui.h"
@@ -10,6 +11,7 @@ namespace {
 
 lv_obj_t* g_status = nullptr;
 lv_obj_t* g_spinner = nullptr;
+lv_obj_t* g_countdown = nullptr;
 lv_obj_t* g_toggle = nullptr;
 lv_obj_t* g_toggleLbl = nullptr;
 lv_obj_t* g_speedLbl = nullptr;
@@ -44,6 +46,19 @@ void syncUi() {
         lv_obj_set_style_text_color(g_status, lv_color_hex(kColMuted), 0);
     }
 
+    // Geri sayim spinner'in ortasinda - donen halka sayiyi cerceveliyor.
+    // Yukari yuvarla: 120 ile baslasin, 0'a ancak gercekten bitince insin.
+    if (g_countdown) {
+        const uint32_t left = s.remainingMs();
+        if (spinning && left > 0) {
+            lv_label_set_text_fmt(g_countdown, "%u",
+                                  static_cast<unsigned>((left + 999) / 1000));
+            lv_obj_remove_flag(g_countdown, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(g_countdown, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
     // Spinner HER ZAMAN gorunur kalir (gizlenip-gosterilmesi Baslat/Durdur
     // butonunun yukari-asagi kaymasina sebep oluyordu - 15.09). Sadece
     // donme animasyonu durum degisince baslatilir/durdurulur; her syncUi()
@@ -73,6 +88,11 @@ void toggleCb(lv_event_t*) {
     syncUi();
 }
 
+void quickRunCb(lv_event_t*) {
+    stir().startTimed(mixn::StirController::kQuickRunMs);
+    syncUi();
+}
+
 void setSpeedLabel(int v) {
     if (!g_speedLbl) return;
     char p[12];
@@ -88,12 +108,16 @@ void speedCb(lv_event_t* e) {
     syncUi();
 }
 
+// Surukleme bitince kaydet (her adimda NVS'e yazmasin).
+void speedReleasedCb(lv_event_t*) { settings().setStirSpeed(stir().speed()); }
+
 void speedStepCb(lv_event_t* e) {
     const int dir = static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
     int v = static_cast<int>(stir().speed()) + dir * 5;
     if (v < 0) v = 0;
     if (v > 100) v = 100;
     stir().setSpeed(static_cast<uint8_t>(v));
+    settings().setStirSpeed(static_cast<uint8_t>(v));
     if (g_speedSlider) lv_slider_set_value(g_speedSlider, v, LV_ANIM_OFF);
     setSpeedLabel(v);
     syncUi();
@@ -101,9 +125,11 @@ void speedStepCb(lv_event_t* e) {
 
 lv_obj_t* makeSpeedStep(lv_obj_t* parent, const char* sym, int dir) {
     lv_obj_t* b = lv_button_create(parent);
-    lv_obj_set_size(b, 32, 32);
+    // 48x40 govde + 12px gorunmez pay: parmakla rahat (../mixn v1'de 32x32 kucuk bulundu)
+    lv_obj_set_size(b, 48, 40);
+    lv_obj_set_ext_click_area(b, 12);
     styleActionButton(b, kColSurface2);
-    lv_obj_set_style_text_font(b, fontBody(), 0);
+    lv_obj_set_style_text_font(b, fontH2(), 0);
     lv_obj_add_event_cb(b, speedStepCb, LV_EVENT_CLICKED,
                         reinterpret_cast<void*>(static_cast<intptr_t>(dir)));
     lv_obj_add_event_cb(b, speedStepCb, LV_EVENT_LONG_PRESSED_REPEAT,
@@ -118,6 +144,7 @@ lv_obj_t* makeSpeedStep(lv_obj_t* parent, const char* sym, int dir) {
 
 lv_obj_t* buildStir() {
     g_status = g_spinner = g_toggle = g_toggleLbl = g_speedLbl = nullptr;
+    g_countdown = nullptr;
     g_speedSlider = nullptr;
     g_refresh = nullptr;
     // true baslatiyoruz: spinner asagida donuyor halde olusturuluyor,
@@ -134,9 +161,19 @@ lv_obj_t* buildStir() {
     // --- durum ---
     g_spinner = lv_spinner_create(c);
     lv_spinner_set_anim_params(g_spinner, 1000, 200);
-    lv_obj_set_size(g_spinner, 64, 64);
+    lv_obj_set_size(g_spinner, 96, 96);
+    lv_obj_set_style_arc_width(g_spinner, 8, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(g_spinner, 8, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(g_spinner, lv_color_hex(kColSurface2), LV_PART_MAIN);
     lv_obj_set_style_arc_color(g_spinner, lv_color_hex(kColAccent2), LV_PART_INDICATOR);
+
+    // geri sayim (sn) halkanin ortasinda; elle baslatmada 180'den, "2 dk"da 120'den
+    g_countdown = lv_label_create(g_spinner);
+    lv_label_set_text(g_countdown, "");
+    lv_obj_set_style_text_font(g_countdown, fontH1(), 0);
+    lv_obj_set_style_text_color(g_countdown, lv_color_hex(kColText), 0);
+    lv_obj_add_flag(g_countdown, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_center(g_countdown);
 
     g_status = lv_label_create(c);
     lv_obj_set_style_text_font(g_status, &mixn_font_20, 0);
@@ -189,6 +226,7 @@ lv_obj_t* buildStir() {
     lv_obj_set_style_bg_color(g_speedSlider, lv_color_hex(kColAccent), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(g_speedSlider, lv_color_hex(kColAccent2), LV_PART_KNOB);
     lv_obj_add_event_cb(g_speedSlider, speedCb, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(g_speedSlider, speedReleasedCb, LV_EVENT_RELEASED, nullptr);
 
     makeSpeedStep(sliderRow, "+", 1);
 
@@ -201,6 +239,22 @@ lv_obj_t* buildStir() {
     g_toggleLbl = lv_label_create(g_toggle);
     lv_obj_set_style_text_font(g_toggleLbl, &mixn_font_18, 0);
     lv_obj_center(g_toggleLbl);
+
+    // --- 2 dk hizli calistir ---
+    lv_obj_t* quickBtn = lv_button_create(c);
+    lv_obj_set_width(quickBtn, lv_pct(100));
+    lv_obj_set_height(quickBtn, 40);
+    styleActionButton(quickBtn, kColSurface2);
+    lv_obj_add_event_cb(quickBtn, quickRunCb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* quickLbl = lv_label_create(quickBtn);
+    lv_label_set_text_fmt(quickLbl, LV_SYMBOL_PLAY "  %s", tr(Str::QUICK_RUN));
+    lv_obj_set_style_text_font(quickLbl, fontBody(), 0);
+    lv_obj_center(quickLbl);
+
+    lv_obj_t* hint = lv_label_create(c);
+    lv_label_set_text(hint, tr(Str::AUTO_OFF_HINT));
+    lv_obj_set_style_text_color(hint, lv_color_hex(kColFaint), 0);
+    lv_obj_set_style_text_font(hint, fontLabel(), 0);
 
     lv_obj_t* scr = lv_obj_get_parent(c);
     g_refresh = lv_timer_create(refreshCb, 500, nullptr);

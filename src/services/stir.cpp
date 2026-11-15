@@ -46,8 +46,18 @@ void StirController::setOn(bool on) {
     if (on_ == on) return;
     on_ = on;
     applyTarget();
-    if (on_) kickPending_ = true;
+    if (on_) {
+        kickPending_ = true;
+        autoOffRemainingMs_ = kAutoOffMs;
+    } else {
+        autoOffRemainingMs_ = 0;
+    }
     hal::buzzerBeep(on ? 1300 : 750, 60);
+}
+
+void StirController::startTimed(uint32_t ms) {
+    setOn(true);
+    if (on_) autoOffRemainingMs_ = ms;  // suresini kAutoOffMs yerine ms'e gecersiz kil
 }
 
 void StirController::setLocked(bool locked) {
@@ -58,6 +68,15 @@ void StirController::setLocked(bool locked) {
 void StirController::tick(uint32_t nowMs) {
     const uint32_t dt = (lastMs_ == 0) ? 0 : (nowMs - lastMs_);
     lastMs_ = nowMs;
+
+    if (on_ && autoOffRemainingMs_ > 0) {
+        if (dt >= autoOffRemainingMs_) {
+            autoOffRemainingMs_ = 0;
+            setOn(false);
+        } else {
+            autoOffRemainingMs_ -= dt;
+        }
+    }
 
     if (kickPending_) {
         kickUntilMs_ = nowMs + kKickDurationMs;

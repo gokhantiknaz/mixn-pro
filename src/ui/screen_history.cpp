@@ -18,8 +18,9 @@ using mixn::Status;
 
 namespace {
 
-// -1 = tumu, aksi halde ParamType indeksi. Ekranlar arasi korunur.
-int g_filter = -1;
+// ParamType indeksi. "Tumu" secenegi kaldirildi (../mixn v1 karari: listeyi gereksiz
+// uzatiyordu), hep bir parametre secili. Ekranlar arasi korunur.
+int g_filter = 0;
 
 void openDetail(uint32_t id);
 
@@ -59,7 +60,7 @@ void filterCb(lv_event_t* e) {
     auto* bm = static_cast<lv_obj_t*>(lv_event_get_target(e));
     uint32_t sel = lv_buttonmatrix_get_selected_button(bm);
     if (sel == LV_BUTTONMATRIX_BUTTON_NONE) return;
-    g_filter = (sel == 0) ? -1 : static_cast<int>(sel) - 1;
+    g_filter = static_cast<int>(sel);
     open(ScreenId::History);  // yeniden kur
 }
 
@@ -68,6 +69,12 @@ void filterCb(lv_event_t* e) {
 void rowCb(lv_event_t* e) {
     uint32_t id = static_cast<uint32_t>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
     openDetail(id);
+}
+
+// Ekran tam yuklendiginde listeyi basa sarar (user_data = liste konteyneri).
+void scrollTopCb(lv_event_t* e) {
+    auto* list = static_cast<lv_obj_t*>(lv_event_get_user_data(e));
+    if (list) lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
 }
 
 void makeRow(lv_obj_t* parent, const Record& r) {
@@ -90,6 +97,10 @@ void makeRow(lv_obj_t* parent, const Record& r) {
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_obj_add_event_cb(row, rowCb, LV_EVENT_CLICKED,
                         reinterpret_cast<void*>(static_cast<intptr_t>(r.id)));
+    // Butonlar odaklaninca kendini gorunume kaydirir; keypad.cpp varsayilan grup
+    // kurdugu icin eski ekran silinirken odak bir satira atlayip liste en altta
+    // aciliyordu (../mixn v1'de bulundu). Kaydirmayi kokten kes.
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
 
     lv_obj_t* dot = lv_obj_create(row);
     lv_obj_set_size(dot, 10, 10);
@@ -195,15 +206,6 @@ void openDetail(uint32_t id) {
     lv_obj_set_style_text_color(meta, lv_color_hex(kColMuted), 0);
     lv_obj_set_style_text_font(meta, &mixn_font_14, 0);
 
-    if (r.note[0] != '\0') {
-        lv_obj_t* note = lv_label_create(card);
-        lv_label_set_text_fmt(note, tr(Str::NOTE_FMT), r.note);
-        lv_obj_set_style_text_color(note, lv_color_hex(kColText), 0);
-        lv_obj_set_style_text_font(note, &mixn_font_14, 0);
-        lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(note, lv_pct(100));
-    }
-
     lv_obj_t* del = lv_button_create(c);
     lv_obj_set_width(del, lv_pct(100));
     lv_obj_set_height(del, 44);
@@ -229,8 +231,7 @@ lv_obj_t* buildHistory() {
     lv_obj_set_style_pad_row(c, 8, 0);
 
     // map dizisi LVGL tarafindan saklanir -> static; ilk eleman dile gore.
-    static const char* kMap[] = {"", "KH", "Ca", "Mg", "NO3", "PO4", ""};
-    kMap[0] = tr(Str::ALL);
+    static const char* kMap[] = {"KH", "Ca", "Mg", "NO3", "PO4", ""};
     lv_obj_t* bm = lv_buttonmatrix_create(c);
     lv_buttonmatrix_set_map(bm, kMap);
     lv_buttonmatrix_set_one_checked(bm, true);
@@ -251,8 +252,8 @@ lv_obj_t* buildHistory() {
     lv_obj_set_style_border_width(bm, 1, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_border_color(bm, lv_color_hex(kColPrimary),
                                   LV_PART_ITEMS | LV_STATE_CHECKED);
-    uint32_t initSel = (g_filter < 0) ? 0 : static_cast<uint32_t>(g_filter) + 1;
-    lv_buttonmatrix_set_button_ctrl(bm, initSel, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_buttonmatrix_set_button_ctrl(bm, static_cast<uint32_t>(g_filter),
+                                    LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(bm, filterCb, LV_EVENT_VALUE_CHANGED, nullptr);
 
     lv_obj_t* list = lv_obj_create(c);
@@ -264,14 +265,31 @@ lv_obj_t* buildHistory() {
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
 
+    // Satir basina ~6 LVGL nesnesi; sinirsiz cizim LVGL bellek havuzunu tuketip
+    // cihazi kilitler (../mixn v1). En yeniler zaten ustte.
+    constexpr size_t kMaxRows = 60;
+
     mixn::TestStore& s = store();
     size_t shown = 0;
+    bool capped = false;
     Record r;
     for (size_t i = 0; i < s.count(); ++i) {
         if (!s.getRecent(i, r)) break;
-        if (g_filter >= 0 && static_cast<int>(r.type) != g_filter) continue;
+        if (static_cast<int>(r.type) != g_filter) continue;
+        if (shown >= kMaxRows) {
+            capped = true;
+            break;
+        }
         makeRow(list, r);
         ++shown;
+    }
+
+    if (capped) {
+        lv_obj_t* more = lv_label_create(list);
+        lv_label_set_text_fmt(more, tr(Str::NEWEST_SHOWN_FMT), static_cast<unsigned>(kMaxRows));
+        lv_obj_set_style_text_color(more, lv_color_hex(kColFaint), 0);
+        lv_obj_set_style_text_font(more, fontLabel(), 0);
+        lv_obj_set_style_pad_top(more, 6, 0);
     }
 
     if (shown == 0) {
@@ -280,7 +298,13 @@ lv_obj_t* buildHistory() {
         lv_obj_set_style_text_color(empty, lv_color_hex(kColMuted), 0);
     }
 
-    return lv_obj_get_parent(c);
+    // Liste en ustten acilsin: yerlesim ekran yuklenince kesinlestigi icin asil
+    // sifirlama LV_EVENT_SCREEN_LOADED'da.
+    lv_obj_update_layout(list);
+    lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+    lv_obj_t* scr = lv_obj_get_parent(c);
+    lv_obj_add_event_cb(scr, scrollTopCb, LV_EVENT_SCREEN_LOADED, list);
+    return scr;
 }
 
 }  // namespace ui

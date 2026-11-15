@@ -18,7 +18,7 @@ using mixn::Status;
 
 namespace {
 
-constexpr int kMaxPoints = 12;
+constexpr int kMaxPoints = 10;  // v1 240px'de 7; 320px'de etiketler 10 noktaya sigiyor
 
 int g_param = 0;  // ParamType indeksi; ekranlar arasi korunur
 
@@ -28,6 +28,61 @@ int32_t chartScale(ParamType t) {
         case 0:  return 1;
         case 1:  return 100;
         default: return 1000;
+    }
+}
+
+// Nokta degerlerini grafigin uzerine yazar (../mixn v1). Dar ekranda etiketler
+// bir ustte bir altta diziliyor; o da yetmezse atlayarak yaziyor. Son olcum her zaman yazilsin diye sondan geriye gidilir.
+void addPointLabels(lv_obj_t* chart, lv_chart_series_t* ser, const Record* recs,
+                    size_t n, ParamType type) {
+    const int32_t cw = lv_obj_get_content_width(chart);
+    const int32_t ch = lv_obj_get_content_height(chart);
+    if (cw <= 0 || ch <= 0 || n == 0) return;
+
+    char buf[16];
+    lv_point_t sz;
+    int32_t maxW = 0;
+    for (size_t i = 0; i < n; ++i) {
+        displayValue(type, recs[i].value, buf, sizeof(buf));
+        lv_text_get_size(&sz, buf, fontLabel(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x > maxW) maxW = sz.x;
+    }
+
+    // Ust ve alt sira ayri ayri dizildiginden ayni taraftaki komsular
+    // 2*gap uzakta; oraya da sigmiyorsa nokta atla.
+    const int32_t gap = (n > 1) ? cw / static_cast<int32_t>(n - 1) : cw;
+    int stride = 1;
+    while (stride < static_cast<int>(n) && 2 * gap * stride < maxW + 6) ++stride;
+
+    int slot = 0;
+    for (int i = static_cast<int>(n) - 1; i >= 0; i -= stride, ++slot) {
+        lv_point_t pt;
+        lv_chart_get_point_pos_by_id(chart, ser, static_cast<uint32_t>(i), &pt);
+        displayValue(type, recs[i].value, buf, sizeof(buf));
+        lv_text_get_size(&sz, buf, fontLabel(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+
+        lv_obj_t* l = lv_label_create(chart);
+        lv_label_set_text(l, buf);
+        lv_obj_set_style_text_font(l, fontLabel(), 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(kColText), 0);
+        // cizgi ve ideal bandinin uzerinde okunakli kalsin diye ince zemin
+        lv_obj_set_style_bg_color(l, lv_color_hex(kColBg), 0);
+        lv_obj_set_style_bg_opa(l, LV_OPA_70, 0);
+        lv_obj_set_style_pad_hor(l, 2, 0);
+        lv_obj_set_style_radius(l, 2, 0);
+
+        const int32_t lw = sz.x + 4;  // pad_hor 2+2
+        const int32_t lh = sz.y;
+
+        int32_t x = pt.x - lw / 2;
+        if (x < 0) x = 0;
+        if (x > cw - lw) x = cw - lw;
+
+        int32_t y = (slot % 2 == 0) ? pt.y - lh - 4 : pt.y + 5;
+        if (y < 0) y = 0;
+        if (y > ch - lh) y = ch - lh;
+
+        lv_obj_set_pos(l, x, y);
     }
 }
 
@@ -170,6 +225,11 @@ lv_obj_t* buildGraph() {
                           static_cast<unsigned>(n), lo, hi, displayUnit(type));
     lv_obj_set_style_text_color(rng, lv_color_hex(kColMuted), 0);
     lv_obj_set_style_text_font(rng, &mixn_font_14, 0);
+
+    // Chart flex_grow ile buyuyor; gercek olculeri ozet satiri da yerlestikten
+    // sonra belli oluyor - etiketler bu yuzden en sonda.
+    lv_obj_update_layout(c);
+    addPointLabels(chart, sVal, recs, n, type);
 
     return lv_obj_get_parent(c);
 }

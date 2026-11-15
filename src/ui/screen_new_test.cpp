@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "hal/buzzer.h"
+#include "model/dosing.h"
 #include "model/parameter.h"
 #include "services/settings.h"
 #include "services/test_store.h"
@@ -57,17 +58,19 @@ void refreshEntry() {
     lv_label_set_text_fmt(g_e.statusLabel, "%s  %s", sym, i18n::statusName(st));
     lv_obj_set_style_text_color(g_e.statusLabel, statusColor(st), 0);
 
-    // basit dozaj onerisi - sadece deger dusukken ve kalibrasyon yapilmissa
+    // dozaj onerisi: KH/Ca/Mg, hacim ve urun ayarliysa, deger hedefin altindaysa
+    // (hesap Dozaj ekraniyla ayni: model/dosing doseMl)
     if (g_e.doseLabel) {
-        const float ratio = settings().doseRatio(g_e.type);
-        if (st == mixn::Status::Low && ratio > 0.0f) {
-            const ParamInfo& p = mixn::paramInfo(g_e.type);
-            const float target = (p.idealLow + p.idealHigh) / 2.0f;
-            const float doseMl = (target - g_e.value) * ratio;
-            char ml[16];
-            snprintf(ml, sizeof(ml), "%.1f", static_cast<double>(doseMl));
-            i18n::localizeNumber(ml);
-            lv_label_set_text_fmt(g_e.doseLabel, tr(Str::DOSE_HINT_FMT), ml);
+        mixn::Settings& cfg = settings();
+        const float ml = mixn::isDosable(g_e.type)
+                             ? mixn::doseMl(g_e.value, cfg.target(g_e.type),
+                                            cfg.activeMlPer100L(g_e.type), cfg.tankLiters())
+                             : 0.0f;
+        if (ml > 0.0f) {
+            char n[16];
+            snprintf(n, sizeof(n), "%.*f", ml < 10.0f ? 1 : 0, static_cast<double>(ml));
+            i18n::localizeNumber(n);
+            lv_label_set_text_fmt(g_e.doseLabel, tr(Str::DOSE_HINT_FMT), n);
             lv_obj_clear_flag(g_e.doseLabel, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(g_e.doseLabel, LV_OBJ_FLAG_HIDDEN);
@@ -263,7 +266,7 @@ void showSaved() {
 }
 
 void saveCb(lv_event_t*) {
-    store().add(g_e.type, g_e.value, nullptr, nowTs());
+    store().add(g_e.type, g_e.value, nowTs());
     hal::buzzerBeep(1800, 70);
     showSaved();
 }

@@ -32,12 +32,14 @@ MIXN_STR(STATUS_HIGH,     "Yüksek",            "High",              "Hoch")
 // ---- ana ekran ----
 MIXN_STR(TAB_DASHBOARD,   "Ana Panel",         "Dashboard",         "Übersicht")
 MIXN_STR(TAB_SETTINGS,    "Ayarlar",           "Settings",          "Einstellungen")
-MIXN_STR(QUICK_START,     "Hızlı Başlangıç",   "Quick Start",       "Schnellstart")
+MIXN_STR(QUICK_START,     "Yeni Kayıt",        "New Entry",         "Neuer Eintrag")
 MIXN_STR(SEC_DATA,        "Veri Yönetimi",     "Data",              "Daten")
 MIXN_STR(SEC_CONTROL,     "Kontrol",           "Control",           "Steuerung")
 MIXN_STR(HISTORY,         "Geçmiş",            "History",           "Verlauf")
 MIXN_STR(GRAPH,           "Grafik",            "Graph",             "Diagramm")
 MIXN_STR(STIRRER,         "Karıştırıcı",       "Stirrer",           "Rührer")
+
+MIXN_STR(DOSE,            "Dozaj",             "Dosing",            "Dosierung")
 
 // ---- yeni test ----
 MIXN_STR(NEW_TEST,        "Yeni Test",         "New Test",          "Neuer Test")
@@ -45,11 +47,10 @@ MIXN_STR(IDEAL_HINT_FMT,  "ideal  %s - %s %s", "ideal  %s - %s %s", "ideal  %s -
 MIXN_STR(DOSE_HINT_FMT,   "Öneri: ~%s ml katkı", "Suggested: ~%s ml additive", "Empfehlung: ~%s ml Zusatz")
 
 // ---- gecmis / detay ----
-MIXN_STR(ALL,             "Tümü",              "All",               "Alle")
+MIXN_STR(NEWEST_SHOWN_FMT, "En yeni %u kayıt gösteriliyor", "Showing newest %u records", "Neueste %u Einträge")
 MIXN_STR(DETAIL,          "Detay",             "Details",           "Details")
 MIXN_STR(IDEAL_RANGE_FMT, "İdeal: %s - %s %s", "Ideal: %s - %s %s", "Ideal: %s - %s %s")
 MIXN_STR(RECORD_NO_FMT,   "Kayıt #%u",         "Record #%u",        "Eintrag #%u")
-MIXN_STR(NOTE_FMT,        "Not: %s",           "Note: %s",          "Notiz: %s")
 
 // ---- grafik ----
 MIXN_STR(GRAPH_EMPTY,     "Bu parametre için kayıt yok", "No records for this parameter", "Keine Einträge für diesen Wert")
@@ -63,6 +64,8 @@ MIXN_STR(START,           "Başlat",            "Start",             "Start")
 MIXN_STR(STOP,            "Durdur",            "Stop",              "Stopp")
 MIXN_STR(BATTERY_LOW,     "Pil düşük",         "Battery low",       "Akku schwach")
 MIXN_STR(STIR_RUNNING,    "DÖNÜYOR",           "RUNNING",           "LÄUFT")
+MIXN_STR(QUICK_RUN,       "2 dk Karıştır",     "Stir 2 min",        "2 Min. rühren")
+MIXN_STR(AUTO_OFF_HINT,   "Başlat: 3 dk sonra kendiliğinden durur", "Start: stops by itself after 3 min", "Start: stoppt nach 3 Min. selbst")
 MIXN_STR(STIR_STOPPED,    "DURDU",             "STOPPED",           "GESTOPPT")
 
 // ---- ayarlar ----
@@ -71,11 +74,7 @@ MIXN_STR(BRIGHTNESS,      "Ekran parlaklığı",  "Brightness",        "Helligke
 MIXN_STR(DATE_TIME,       "Tarih & saat",      "Date & time",       "Datum & Uhrzeit")
 MIXN_STR(SET_ACTION,      "ayarla",            "set",               "einstellen")
 MIXN_STR(LANGUAGE,        "Dil",               "Language",          "Sprache")
-MIXN_STR(DOSE_CALIB,      "Dozaj kalibrasyonu", "Dose calibration", "Dosierung kalibrieren")
-MIXN_STR(DOSE_CALIB_TITLE, "Dozaj Ayarı",      "Dose Setup",        "Dosierung")
-MIXN_STR(DOSE_CALIB_HINT, "1 birim için gereken katkı (ml)", "Additive needed per 1 unit (ml)", "Zusatz pro 1 Einheit (ml)")
-MIXN_STR(DOSE_OFF,        "kapalı",            "off",               "aus")
-MIXN_STR(ML_PER_UNIT,     "ml/birim",          "ml/unit",           "ml/Einh.")
+MIXN_STR(DOSE_SETUP,      "Dozaj ayarları",    "Dosing settings",   "Dosiereinstellungen")
 MIXN_STR(WIPE_DATA,       "Verileri sil",      "Delete data",       "Daten löschen")
 MIXN_STR(WIPE_ASK,        "Tüm ölçüm kayıtları\nsilinsin mi?", "Delete all\ntest records?", "Alle Messeinträge\nlöschen?")
 MIXN_STR(ABOUT,           "Hakkında",          "About",             "Info")
@@ -87,3 +86,26 @@ MIXN_STR(ABOUT_INFO_FMT,  "%u kayıt  -  depo: %s\nRTC: %s", "%u records  -  sto
 MIXN_STR(STORE_PERSISTENT, "kalıcı",           "persistent",        "dauerhaft")
 MIXN_STR(STORE_RAM,       "RAM (geçici)",      "RAM (temporary)",   "RAM (flüchtig)")
 MIXN_STR(RTC_NONE,        "yok (elle ayar)",   "none (manual)",     "keine (manuell)")
+
+// ---- dozaj (urun tabanli: hacim x (hedef - olcum) x ml/100 L) ----
+MIXN_STR(TANK_VOLUME,     "Akvaryum hacmi",    "Tank volume",       "Beckenvolumen")
+MIXN_STR(TANK_VOLUME_NP,  "Akvaryum hacmi (L)", "Tank volume (L)",  "Beckenvolumen (L)")
+MIXN_STR(ENTER_ACTION,    "gir",               "enter",             "eingeben")
+MIXN_STR(TARGET,          "Hedef",             "Target",            "Ziel")
+MIXN_STR(TARGET_ONLY_FMT, "%s  hedef %s %s",   "%s  target %s %s",  "%s  Ziel %s %s")
+MIXN_STR(TARGET_NP_FMT,   "%s hedef (%s)",     "%s target (%s)",    "%s Ziel (%s)")
+MIXN_STR(PRODUCT,         "Ürün",              "Product",           "Produkt")
+MIXN_STR(NOT_SELECTED,    "Seçilmedi",         "Not selected",      "Nicht gewählt")
+MIXN_STR(NO_PRODUCT,      "Ürün seçilmedi",    "No product selected", "Kein Produkt gewählt")
+MIXN_STR(NO_MEASUREMENT,  "Ölçüm yok",         "No test yet",       "Keine Messung")
+MIXN_STR(NO_TANK_VOLUME,  "Akvaryum hacmi girilmedi", "Tank volume not set", "Beckenvolumen fehlt")
+MIXN_STR(AT_TARGET,       "Hedefte",           "On target",         "Ziel erreicht")
+MIXN_STR(CUSTOM,          "Özel",              "Custom",            "Eigener Wert")
+MIXN_STR(CUSTOM_HINT,     "Kendi değerim",     "My own value",      "Manuell")
+MIXN_STR(ADDITIVE_FMT,    "%s katkısı",        "%s additive",       "%s-Zusatz")
+MIXN_STR(PARAM_SETUP_FMT, "%s ayarları",       "%s settings",       "%s einstellen")
+MIXN_STR(ML_PER_100L_FMT, "100 L'de +1 %s için %s ml", "+1 %s in 100 L: %s ml", "+1 %s in 100 L: %s ml")
+MIXN_STR(CUSTOM_NP_FMT,   "ml / 100 L / +1 %s", "ml / 100 L / +1 %s", "ml / 100 L / +1 %s")
+MIXN_STR(DOSE_NEEDS_PRODUCT, "Ürün seçilince doz hesaplanır.", "Select a product to calculate the dose.", "Produkt wählen, um die Dosis zu berechnen.")
+MIXN_STR(BACK_TO_DOSE,    "Dozaj ekranına dön", "Back to dosing",   "Zurück zur Dosierung")
+MIXN_STR(DOSE_SPLIT_HINT, "Toplam miktardır; tek seferde değil,\nbirkaç güne bölerek ekleyin.", "Total amount - do not add at once,\nsplit it over several days.", "Gesamtmenge - nicht auf einmal,\nüber mehrere Tage verteilen.")

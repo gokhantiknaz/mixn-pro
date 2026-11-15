@@ -15,11 +15,16 @@ class TimeService;
 
 namespace ui {
 
-enum class ScreenId { Home, NewTest, History, Graph, Settings, Stir, Language };
+enum class ScreenId { Home, NewTest, History, Graph, Settings, Stir, Language, Dose, DoseParam };
 
 // LVGL temasi + ilk ekran. Isaretcilerin hepsi yasam boyu gecerli olmali.
 void init(mixn::TestStore* store, mixn::Settings* settings,
           mixn::StirController* stir, mixn::TimeService* time);
+
+// Acilis animasyonu (screen_splash.cpp). init() cagirir; kSplashMs sonunda -
+// ya da ekrana dokunulursa hemen - `next` ekranina gecer.
+constexpr uint32_t kSplashMs = 2500;
+void splashShow(ScreenId next);
 
 // main loop'tan periyodik cagrilir (header saat/pil tazeleme vb.).
 void tick();
@@ -60,5 +65,14 @@ void startTour();
 // showBack true ise geri butonu backTo ekranini acar.
 lv_obj_t* makeScreen(const char* title, bool showBack,
                      ScreenId backTo = ScreenId::Home);
+
+// Son makeScreen'in baslik etiketi (ornegin Ana ekranda "MixN" daha buyuk).
+lv_obj_t* headerTitle();
+
+// Mevcut ekranin uzerinde sayisal tus takimi (numpad.cpp). Tamam'a basilinca
+// ve giris bos degilse onOk(deger) cagrilir; katman once kapanir, onOk ekrani
+// yeniden kurabilir. Ondalik tusu dile gore "," ya da "."; deger hep '.' ile cozulur.
+using NumpadOkFn = void (*)(float value);
+void openNumpad(const char* title, bool allowDecimal, NumpadOkFn onOk);
 
 }  // namespace ui

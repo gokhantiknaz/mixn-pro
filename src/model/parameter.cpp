@@ -12,8 +12,8 @@ const ParamInfo kInfo[] = {
     // type            code   unit          iLow    iHigh   step    min     max      def      dec
     {ParamType::KH,   "KH",  Unit::DKH,      7.0f,   11.0f,  0.1f,   0.0f,   20.0f,    8.0f,   1},
     {ParamType::CA,   "Ca",  Unit::PPM,    380.0f,  450.0f,  5.0f,   0.0f,  600.0f,  420.0f,   0},
-    {ParamType::MG,   "Mg",  Unit::PPM,   1250.0f, 1400.0f, 10.0f,   0.0f, 2000.0f, 1350.0f,   0},
-    {ParamType::NO3,  "NO3", Unit::PPM,      1.0f,   10.0f,  0.5f,   0.0f,  100.0f,    5.0f,    1},
+    {ParamType::MG,   "Mg",  Unit::PPM,   1250.0f, 1400.0f, 5.0f,   0.0f, 2000.0f, 1350.0f,   0},
+    {ParamType::NO3,  "NO3", Unit::PPM,      1.0f,   10.0f,  0.1f,   0.0f,  100.0f,    5.0f,    1},
     {ParamType::PO4,  "PO4", Unit::PPM,     0.03f,   0.10f,  0.01f,  0.0f,    2.0f,   0.05f,   2},
 };
 

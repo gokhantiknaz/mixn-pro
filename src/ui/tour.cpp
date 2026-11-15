@@ -28,17 +28,17 @@ void seedRecords() {
     using P = mixn::ParamType;
     time_t base = timeService().now();
     const int day = 86400;
-    s.add(P::KH, 7.6f, "", base - 4 * day);
-    s.add(P::KH, 8.1f, "", base - 3 * day);
-    s.add(P::CA, 400.0f, "", base - 3 * day);
-    s.add(P::KH, 8.9f, "", base - 2 * day);
-    s.add(P::PO4, 0.14f, "", base - 2 * day);
-    s.add(P::KH, 8.5f, "", base - day);
-    s.add(P::CA, 412.0f, "", base - day);
-    s.add(P::NO3, 6.5f, "", base - day);
-    s.add(P::PO4, 0.09f, "", base - day);
-    s.add(P::KH, 8.4f, "aksam olcumu", base);
-    s.add(P::PO4, 0.05f, "", base);
+    s.add(P::KH, 7.6f, base - 4 * day);
+    s.add(P::KH, 8.1f, base - 3 * day);
+    s.add(P::CA, 400.0f, base - 3 * day);
+    s.add(P::KH, 8.9f, base - 2 * day);
+    s.add(P::PO4, 0.14f, base - 2 * day);
+    s.add(P::KH, 8.5f, base - day);
+    s.add(P::CA, 412.0f, base - day);
+    s.add(P::NO3, 6.5f, base - day);
+    s.add(P::PO4, 0.09f, base - day);
+    s.add(P::KH, 8.4f, base);
+    s.add(P::PO4, 0.05f, base);
 }
 
 void tourCb(lv_timer_t*) {

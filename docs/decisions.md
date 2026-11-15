@@ -20,6 +20,12 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 | P13 | Dil | Arayuz TR / EN / DE, tek firmware + calisma aninda dil secimi (Ayarlar, ilk acilista secici). Ayri dil firmware'leri yok. Metin tablosu `src/i18n/strings.def` (X-macro, eksik dil derlenmez). | 04.11.2026 |
 | P14 | Font | `lv_font_conv` (npx) ile Montserrat 14-20 px + Latin-1 + tr harfleri + LVGL ikonlari (`tools/gen_fonts.sh`). 28/42 px hazir ASCII font kaldi (sadece rakam/ikon). ASCII metin ("Gecmis") donemi bitti. | 04.11.2026 |
 | P15 | Yerel bicim | tr/de ondalik virgul, en nokta (sadece gosterim; kayit/CSV hep nokta). Tarih tr/de `gg.aa.yyyy`, en `gg/aa/yyyy`. Yuzde tr `%65`, en `65%`, de `65 %`. | 04.11.2026 |
+| P16 | Dozaj | Urun tabanli dozaj `../mixn` v1'den (29.09.2026) tasindi; nextion-s3'ten gelen "ml/birim" kalibrasyonu kaldirildi. `model/dosing`: KH/Ca/Mg icin 5'er hazir urun (Aquaforest, Fauna Marin, Red Sea, Tropic Marin; 100 L'de +1 birim icin ml) + parametre basina "Ozel". Ayarlar: hacim, hedef (varsayilan ideal orta), urun (NVS `tank`, `tgt0..4`, `prd0..4`, `cml0..4`; eski `dose0..4` silinir). `ml = (hedef - son olcum) x ml/100L x hacim/100`. Ana ekran ve Ayarlar -> Dozaj; Yeni Test ekrani ayni oneriyi gosterir. Gunluk sinir yok, ekranda "birkac gune bolun" notu var. 320x480'de urun secici sayfasiz. | 13.11.2026 |
+| P17 | Yukleme | CH340K 921600 baud'da uzun okumada veri bozdu -> `upload_speed = 460800`. Fabrika yazilimi yedegi `backup/` (git disi). | 13.11.2026 |
+| P18 | UI | Ust bar 34 -> 48 px (baslik 20 px, Ana ekranda "MixN" 28 px; saat/pil 16 px; geri butonu 44x48). Sol kenardan (x<30) saga >=70 px kaydirma = Geri (Android/iOS gibi); kaydirici uzerinde baslarsa sayilmaz, alttaki butona tiklama iptal edilir (`lv_indev_reset`). Geri gecisi saga kayarak. | 13.11.2026 |
+| P19 | v1'den tasinanlar | Acilis animasyonu (girdap, 2.5 sn, dokununca atlar; dil secilmemisse sonra dil secici). Karistirici: elle Baslat 3 dk sonra kendiliginden durur, "2 dk Karistir" butonu, halkada geri sayim, son hiz NVS `stirspd`. Gecmis: "Tumu" kaldirildi, en fazla 60 satir, liste ustten acilir. Grafik: nokta degerleri (en fazla 10 nokta). Adim: Mg 5 ppm, NO3 0.1 ppm. | 13.11.2026 |
+| P20 | Arka isik | GPIO6 kart icinde LCD arka isik surucusune bagli, dis konnektorde (FPC) yok -> parlaklik ayarini kaldirmak dis pin kazandirmaz, PWM kaliyor. | 13.11.2026 |
+| P21 | Kayit | 1000 kayit (tum parametreler toplam), `Record` 16 bayt: not alani kaldirildi (arayuzde not girisi yoktu), ts 32 bit. Dosyaya sona eklenir, 1000+100 satiri asinca en yeni 1000 ile yeniden yazilir (../mixn v1 29.09 ile ayni). Eski notlu satirlar okunur, not yok sayilir. Ana ekran butonu "Hizli Baslangic" -> "Yeni Kayit" (v1 ile ayni). | 15.11.2026 |
 
 ## Acik konular
 
@@ -28,4 +34,7 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 - Almanca ceviri anadili Almanca biri tarafindan okunmali (akvaryum terimleri).
 - EN tarih bicimi: `gg/aa/yyyy` secildi; ABD pazari hedeflenirse `aa/gg` tartisilmali.
 - `../mixn-ultra`: model `ParamInfo::name` ve `statusLabel()` kaldirildi, `Settings`'e dil eklendi -
-  ayni i18n yapisi oraya da tasinmali.
+  ayni i18n yapisi oraya da tasinmali. Dozaj (P16) da: `model/dosing` + Settings dozaj alanlari.
+  P19 karistirici otomatik durma / `stirspd`, P21 16 baytlik `Record` + 1000 kayit da.
+- Urun tablosundaki ml degerleri etiketlerden; urun formulu degisirse guncellenmeli. Urun
+  indeksi NVS'te saklandigi icin tabloya yeni urun **sona** eklenmeli (sira degisirse secim kayar).

@@ -30,6 +30,7 @@ void setup() {
     hal::setBacklight(g_settings.brightness());
     g_store.begin();
     g_stir.begin();
+    g_stir.setSpeed(g_settings.stirSpeed());  // son kullanilan hiz
     g_time.begin();
 
     ui::init(&g_store, &g_settings, &g_stir, &g_time);

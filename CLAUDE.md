@@ -9,7 +9,10 @@ Kontrol edilen tek dış donanım: karıştırıcı motoru (aç/kapa, PWM).
 
 02.11.2026: Kod `../mixn/nextion-s3` (2.8" port) kopyasından köke taşındı ve `src/hal`
 3.5" ONX3248G035'e uyarlandı. `pio run -e nextion_s3` derleniyor, native testler geçiyor.
-**Kart henüz elde yok** — hiçbir şey gerçek donanımda denenmedi.
+13.11.2026: Kart geldi, ilk yükleme yapıldı (COM7, CH340K). Ekran yönü/renk, dokunmatik,
+tr/de harfler, RTC doğrulandı (1, 2, 7, 9). Hoparlör, pil ve motor henüz bağlı değil.
+Açılış animasyonu, 48 px üst bar, kenardan kaydırarak geri, karıştırıcı geri sayımı kartta
+doğrulandı.
 
 İlk açılışta kartta doğrulanacaklar:
 1. Ekran görüntüsü düzgün mü (yön, renk/BGR, ayna). Rotation 0 = vendor varsayılanı.
@@ -41,7 +44,7 @@ open-nextion-app-store.nextion.tech/devices/onx3248g035/
 | Blok | Pin |
 |---|---|
 | LCD SPI (ST7796) | SCLK 5, MOSI 1, DC 3, CS 2, MISO yok · reset = PCF8574 P6 |
-| Arka ışık (PWM) | 6 |
+| Arka ışık (PWM) | 6 — kart içi, dış konnektörde yok (parlaklığı kaldırmak pin kazandırmaz) |
 | I2C (tek hat, paylaşımlı) | SDA 8, SCL 7 |
 | CST826 dokunmatik | I2C 0x15 |
 | PCF8574 IO genişletici | I2C 0x38 |
@@ -107,7 +110,7 @@ geçmez, yıldız toprak BT1 (−).
 - PCF8574'e sadece `src/hal/expander.*` üzerinden yaz (önbellekli byte); I2C erişimi yalnızca
   ana döngü thread'inden. Bip sesi `hal/buzzer.cpp`: I2S legacy driver + ayrı FreeRTOS görevi.
 - Env: `nextion_s3` (kart), `native` (model + i18n birim testleri).
-- Kayıt: dahili flash, LittleFS. Bağlantı (Faz 2): BLE GATT, protokol
+- Kayıt: dahili flash, LittleFS, en fazla 1000 kayıt (doluysa en eskisi silinir), notsuz 16 baytlık `Record`. Bağlantı (Faz 2): BLE GATT, protokol
   `../mixn/mobile/src/ble/protocol.ts`.
 - **Dil: TR / EN / DE**, tek firmware, Ayarlar → Dil (NVS `lang`). İlk açılışta dil seçici;
   seçilmemişse varsayılan `-D MIXN_DEFAULT_LANG=<0 tr|1 en|2 de>` (yoksa tr).
@@ -122,6 +125,10 @@ geçmez, yıldız toprak BT1 (−).
     + LVGL ikonları, `npx lv_font_conv@1.5.3`). 28/42 px LVGL'in ASCII fontu — sadece
     rakam/birim/ikon. Yeni karakter gerekirse betikteki aralığa **ve** testteki `inFont`'a ekle.
   - 320 px genişlik: Almanca ~%30 uzun; başlık sığmazsa "…" ile kısalır (`makeScreen`).
+- Ekran iskeleti `ui::makeScreen` (üst bar `kHeaderH` 48 px). Geri: başlıktaki ok ya da sol
+  kenardan sağa kaydırma (`ui.cpp` `swipeIndevCb`). Açılış animasyonu `screen_splash.cpp`.
+- Dozaj: `model/dosing` hazır ürün tablosu (yeni ürün **sona** eklenir, indeks NVS'te) +
+  `ui/screen_dose.cpp`. Ortak sayı girişi `ui/numpad.cpp` `openNumpad()`.
 - `src/hal/keypad.*`: seri porttan LVGL tuş girişi (test için, gerçek kartta zararsız).
 
 ## Araçlar

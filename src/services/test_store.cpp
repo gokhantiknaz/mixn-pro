@@ -27,6 +27,7 @@ bool readLine(File& f, char* buf, size_t cap) {
 
 bool TestStore::begin() {
     count_ = 0;
+    fileLines_ = 0;
     nextId_ = 1;
     ready_ = false;
 
@@ -48,6 +49,7 @@ bool TestStore::begin() {
     while (readLine(f, line, sizeof(line))) {
         if (line[0] == '\0') continue;
         if (!Record::fromCsv(line, r)) continue;
+        ++fileLines_;
 
         if (count_ == kCapacity) {
             memmove(&recs_[0], &recs_[1], sizeof(Record) * (kCapacity - 1));
@@ -63,28 +65,24 @@ bool TestStore::begin() {
     return true;
 }
 
-bool TestStore::add(ParamType type, float value, const char* note, int64_t ts) {
+bool TestStore::add(ParamType type, float value, int64_t ts) {
     Record r;
     r.id = nextId_++;
-    r.ts = ts;
+    r.ts = (ts > 0 && ts <= 0xFFFFFFFFLL) ? static_cast<uint32_t>(ts) : 0;
     r.type = type;
     r.value = value;
-    r.note[0] = '\0';
-    if (note) {
-        strncpy(r.note, note, sizeof(r.note) - 1);
-        r.note[sizeof(r.note) - 1] = '\0';
-    }
 
-    bool shifted = false;
+    // dolu: en eski kaydi at (halka)
     if (count_ == kCapacity) {
         memmove(&recs_[0], &recs_[1], sizeof(Record) * (kCapacity - 1));
         --count_;
-        shifted = true;
     }
     recs_[count_++] = r;
 
     if (!ready_) return false;  // RAM'de tutuldu, diske yazilamadi
-    return shifted ? persistAll() : appendLine(r);
+    // dosya sinira geldiyse en yeni kCapacity kayitla yeniden yaz, yoksa sona ekle
+    if (fileLines_ >= kCapacity + kCompactSlack) return persistAll();
+    return appendLine(r);
 }
 
 bool TestStore::removeById(uint32_t id) {
@@ -99,6 +97,7 @@ bool TestStore::removeById(uint32_t id) {
 
 void TestStore::clear() {
     count_ = 0;
+    fileLines_ = 0;
     nextId_ = 1;
     if (ready_) LittleFS.remove(kPath);
 }
@@ -131,7 +130,7 @@ size_t TestStore::recentOfType(ParamType type, Record* out, size_t maxN) const {
     return n;
 }
 
-bool TestStore::persistAll() const {
+bool TestStore::persistAll() {
     if (!ready_) return false;
     File f = LittleFS.open(kPath, "w");
     if (!f) return false;
@@ -144,10 +143,11 @@ bool TestStore::persistAll() const {
         }
     }
     f.close();
+    fileLines_ = count_;
     return true;
 }
 
-bool TestStore::appendLine(const Record& r) const {
+bool TestStore::appendLine(const Record& r) {
     if (!ready_) return false;
     File f = LittleFS.open(kPath, "a");
     if (!f) return false;
@@ -158,6 +158,7 @@ bool TestStore::appendLine(const Record& r) const {
         f.write('\n');
     }
     f.close();
+    if (n > 0) ++fileLines_;
     return n > 0;
 }
 

@@ -29,6 +29,9 @@ constexpr uint32_t kColIdeal   = 0x37D183;  // ideal  - canli yesil
 constexpr uint32_t kColHigh    = 0xEF5350;  // yuksek - net kirmizi
 
 // ---- Olcek (320x480 dikey) ----
+constexpr int kScreenW   = 320;
+constexpr int kScreenH   = 480;
+constexpr int kHeaderH   = 48;   // ust bar (baslik + geri + saat/pil)
 constexpr int kPadScreen = 12;   // ekran ic bosluk
 constexpr int kGap       = 10;   // bloklar arasi
 constexpr int kGapTight  = 6;    // blok ici

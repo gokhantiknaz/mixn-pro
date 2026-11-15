@@ -40,11 +40,11 @@ void TimeService::begin() {
         time_t e = hal::rtcNow();
         if (e > kMinValid) {
             applyEpoch(e, /*persist=*/true, /*toRtc=*/false);
-            Serial.println("[time] DS3231'den yuklendi");
+            Serial.println("[time] RTC'den yuklendi");
             return;
         }
     }
-    if (hasRtc_) Serial.println("[time] DS3231 var ama zaman gecersiz (pil?)");
+    if (hasRtc_) Serial.println("[time] RTC var ama zaman gecersiz (pil?)");
 
     // RTC yok / gecersiz -> NVS
     Preferences p;

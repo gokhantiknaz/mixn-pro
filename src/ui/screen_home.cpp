@@ -135,6 +135,7 @@ lv_obj_t* lastTestChip(lv_obj_t* parent, ParamType type) {
 
 lv_obj_t* buildHome() {
     lv_obj_t* c = makeScreen("MixN", /*showBack=*/false);
+    lv_obj_set_style_text_font(headerTitle(), fontH1(), 0);  // marka, 28 px (ASCII)
     lv_obj_set_style_pad_all(c, 8, 0);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -183,12 +184,18 @@ lv_obj_t* buildHome() {
     // --- Kontrol ---
     lv_obj_t* ctrlP = section(c, tr(Str::SEC_CONTROL));
     snprintf(buf, sizeof(buf), LV_SYMBOL_LOOP "  %s", tr(Str::STIRRER));
-    lv_obj_t* stir = actionBtn(ctrlP, buf, kColSurface2, ScreenId::Stir);
+    lv_obj_t* crow = bareBox(ctrlP, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(crow, 6, 0);
+    lv_obj_t* stir = actionBtn(crow, buf, kColSurface2, ScreenId::Stir);
     lv_obj_set_height(stir, 34);
-    lv_obj_set_width(stir, lv_pct(100));
+    lv_obj_set_flex_grow(stir, 1);
     lv_obj_set_style_border_width(stir, 1, 0);
     lv_obj_set_style_border_color(stir, lv_color_hex(kColAccent), 0);
     lv_obj_set_style_border_opa(stir, LV_OPA_40, 0);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_TINT "  %s", tr(Str::DOSE));
+    lv_obj_t* dose = actionBtn(crow, buf, kColSurface2, ScreenId::Dose);
+    lv_obj_set_height(dose, 34);
+    lv_obj_set_flex_grow(dose, 1);
 
     return lv_obj_get_parent(c);
 }

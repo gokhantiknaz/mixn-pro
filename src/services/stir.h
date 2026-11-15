@@ -13,13 +13,23 @@ class StirController {
     // sadece applyTarget()'ta yapilir.
     static constexpr uint8_t kMaxSpeedPercent = 50;
 
+    // Guvenlik: elle Baslat ile acilirsa en fazla bu kadar surdukten sonra
+    // kendiliginden durur (unutulup uzun sure donmesin diye; ../mixn v1 21.09 karar).
+    static constexpr uint32_t kAutoOffMs = 3UL * 60000;
+    // "2 dk" hizli calistirma butonu suresi - kAutoOffMs'i gecersiz kilar.
+    static constexpr uint32_t kQuickRunMs = 2UL * 60000;
+
     void begin();
     void tick(uint32_t nowMs);  // ana loop'tan her cagrida
 
-    void setOn(bool on);
+    void setOn(bool on);           // manuel - kAutoOffMs sonra kendiliginden durur
+    void startTimed(uint32_t ms);  // ms sonra otomatik durur (or. "2 dk" butonu)
     void toggle() { setOn(!on_); }
     bool isOn() const { return on_; }
     bool isSpinning() const { return curDuty_ > 0.5f; }
+
+    // Otomatik durmaya kalan sure (ms); calismiyorken 0.
+    uint32_t remainingMs() const { return on_ ? autoOffRemainingMs_ : 0; }
 
     // Dusuk pil vb. - kilitliyken calistirilamaz, calisiyorsa durur.
     void setLocked(bool locked);
@@ -35,6 +45,7 @@ class StirController {
     bool locked_ = false;
     uint8_t speed_ = 60;
     uint32_t lastMs_ = 0;
+    uint32_t autoOffRemainingMs_ = 0;  // calismiyorken 0; calisirken geri sayar
     float curDuty_ = 0.0f;
     float targetDuty_ = 0.0f;
 
