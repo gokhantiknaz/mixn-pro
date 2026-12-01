@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MixN Pro — Motor Bağlantı Şeması</title>
+<title>Motor ve Pil Şeması</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   :root{
@@ -99,6 +99,11 @@
   .callout{border:1px solid var(--flag);background:var(--flag-soft);border-radius:10px;padding:1rem 1.15rem;margin:1.2rem 0}
   .callout .label{color:var(--flag)}
   .callout p{margin:.4rem 0 0}
+  ul.parts{margin:.4rem 0 1rem;padding-left:1.2rem;color:var(--text-soft);max-width:80ch}
+  ul.parts li{margin:.35rem 0}
+  ul.parts b{color:var(--text)}
+  .callout.tip{border-color:var(--accent);background:var(--accent-soft)}
+  .callout.tip .label{color:var(--accent-ink)}
   footer{margin-top:3.5rem;padding-top:1.4rem;border-top:1px solid var(--border);color:var(--text-mute);font-size:.84rem}
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 </style>
@@ -108,8 +113,8 @@
 <div class="wrap">
   <header>
     <div class="label">MixN Pro · donanım</div>
-    <h1>Motor Bağlantı Şeması</h1>
-    <div class="status">Kart bekleniyor — doğrulanmadı</div>
+    <h1>Motor, Pil ve Şarj Bağlantısı</h1>
+    <div class="status">Kart geldi — pil/motor henüz bağlanmadı</div>
     <p class="lede">Open Nextion <b>ONX3248G035</b> (3.5″ ESP32-S3) + RF-500 karıştırıcı motor. Tek <b>1S LiPo</b> hem kartı hem motoru besler; motor için <b>MT3608 → 6.0 V</b>, low-side <b>IRLZ44N</b> anahtarlama, PWM sinyali kartın <b>Grove UART1 soketinin RX ucundan (GPIO12)</b>. Firmware: <code>src/hal/motor.cpp</code> (25 kHz, 8 bit, LEDC kanal 2). Kart şeması: OpenNextion <code>ONX3248G035 Schematic V1.2</code>.</p>
   </header>
 
@@ -182,8 +187,31 @@
     </figure>
   </section>
 
+  <section id="sarj">
+    <span class="label">02 — Şarj</span>
+    <h2>Pil şarjı: ayrı devre yok</h2>
+    <p>Pili <strong>kartın kendi şarj entegresi (IP4054)</strong> şarj eder: USB-C → kart → <code>J14</code> → SW1 → BT1. Güç ağacındaki bağlantı şarj için de yeterli; <strong>ek kablo ya da TP4056 modülü gerekmez</strong>. Aynı pile ikinci bir şarj devresi bağlama: iki şarj entegresi birbirinin gerilimini görüp şarjı erken bitirir ya da birbirine karşı çalışır.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>SW1</th><th>USB-C</th><th>Ne olur</th></tr></thead>
+        <tbody>
+          <tr><td>AÇIK</td><td>yok</td><td>Kart ve motor pilden çalışır.</td></tr>
+          <tr><td>AÇIK</td><td>takılı</td><td><b>Şarj.</b> Kart USB'den çalışır (B5819 diyot, pil yolu P-MOSFET ile ayrılır), pil ~300 mA ile dolar. Motor yine pilden çeker (MT3608 BAT+ düğümünde) — karıştırma sırasında pil kısa süre net boşalır, sorun değil.</td></tr>
+          <tr><td>KAPALI</td><td>yok</td><td>Her şey kapalı, pilden akım çekilmez. Saat CR2032 ile korunur (aşağıda).</td></tr>
+          <tr><td>KAPALI</td><td>takılı</td><td><b>Şarj OLMAZ</b> — pil devrede değil. Kart USB'den açılır; pil göstergesi şarj çıkışını (~4.2 V) okuyup %100 gösterebilir. Şarj için SW1'i aç.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ol class="notes">
+      <li><b>Süre:</b> 2000 mAh ÷ ~300 mA → boş pil ~7–8 saatte dolar. 5 V / 1 A adaptör yeter; hızlı şarj adaptörü fark yaratmaz.</li>
+      <li><b>Gösterge:</b> şarj durumu PCF8574 P2'den okunur (HIGH = şarj ediyor). Kartta doğrulanacak (<code>CLAUDE.md</code> Durum madde 4).</li>
+      <li class="danger"><b>Pil koruma devreli (PCM) olmalı.</b> IP4054 sadece şarjı 4.2 V'ta keser; aşırı boşalma ve kısa devre koruması pilin üzerindeki PCM'dedir. Firmware %15'te motoru kilitler ama kart çalışmaya devam eder.</li>
+      <li><b>Saat (RTC):</b> RTC çipi kartta (BL8563) — <b>ayrı RTC modülü gerekmez</b>. Ama SW1 kartı tamamen kestiği için saat sadece <code>J3</code>'e takılan <b>CR2032</b> ile korunur. Pilsiz kullanılırsa SW1 her kapanışta saat silinir ve firmware <b>son açılıştaki saate</b> döner — yeni kayıtlar uyarı vermeden yanlış tarihle kaydedilir.</li>
+    </ol>
+  </section>
+
   <section id="motor">
-    <span class="label">02 — Motor sürücü</span>
+    <span class="label">03 — Motor sürücü</span>
     <h2>Motor sürücü devresi</h2>
     <p>v1'deki devrenin aynısı; değişen sadece PWM'in geldiği pin (<code>GPIO25</code> → <code>GPIO12</code>) ve besleme (2S pil → MT3608 6.0 V).</p>
     <figure>
@@ -238,38 +266,92 @@
   </section>
 
   <section id="tablo">
-    <span class="label">03 — Kablolama</span>
-    <h2>Bağlantı listesi</h2>
+    <span class="label">04 — Kablolama</span>
+    <h2>Adım adım bağlantı</h2>
+    <p>Montaj sırasına göre: her madde <strong>bir kablo ya da bir lehim</strong>. Şema kafa karıştırırsa sadece bu listeyi takip et.</p>
+
+    <h3>Önce parçaları tanı</h3>
+    <ul class="parts">
+      <li><b>Q1 IRLZ44N:</b> yazılı yüzü sana dönük, bacaklar aşağıda → soldan sağa <b>G (Gate) · D (Drain) · S (Source)</b>. Arkadaki metal sırt da D'dir; toprağa ya da başka metale değmesin.</li>
+      <li><b>D1 1N5822:</b> gövdedeki <b>şeritli uç = katot</b>.</li>
+      <li><b>C2 220 µF:</b> <b>uzun bacak +</b>, gövdede şerit olan taraf −.</li>
+      <li><b>SW1:</b> 3 bacaklı kaydırmalıysa <b>orta bacak</b> + kenar bacaklardan biri kullanılır, diğer kenar boş. 2 bacaklı rocker'da yön fark etmez.</li>
+      <li><b>MT3608 modülü:</b> üzerinde <b>VIN+ / VIN− / VOUT+ / VOUT−</b> yazar.</li>
+      <li><b>Motor:</b> iki ucu var. Kırmızı noktalı uca <b>“motor +”</b> de; nokta yoksa birini seç ve hep ona + de. Dönüş yönü önemli değil ama diyot bu seçime göre takılır.</li>
+    </ul>
+
+    <h3>A · Pil → anahtar → kart</h3>
+    <ol class="notes">
+      <li><b>Pil kırmızı (+)</b> → <b>SW1 orta bacak</b></li>
+      <li><b>SW1 kenar bacak</b> → bir birleşme noktası (lehim noktası / klemens). Adı: <b>BAT+</b></li>
+      <li class="danger"><b>BAT+</b> → <b>kart J14 soketinin + ucu</b>. Kart üzerindeki +/− baskısına bak; hazır kablolu pillerde renkler ters olabiliyor.</li>
+      <li><b>Pil siyah (−)</b> → <b>kart J14 soketinin − ucu</b></li>
+    </ol>
+
+    <h3>B · Pil → MT3608 (motor beslemesi)</h3>
+    <ol class="notes" style="counter-reset:n 4">
+      <li><b>BAT+</b> → <b>MT3608 VIN+</b> <span class="pill opt">kalın kablo</span></li>
+      <li><b>Pil siyah (−)</b> → <b>MT3608 VIN−</b> <span class="pill opt">kalın kablo</span></li>
+      <li><b>C2 uzun bacak (+)</b> → <b>MT3608 VIN+</b>, <b>C2 kısa bacak (−)</b> → <b>MT3608 VIN−</b>. Modülün giriş pedlerine doğrudan lehimle.</li>
+    </ol>
+    <div class="callout">
+      <span class="label">Bu noktada motoru bağlama</span>
+      <p>SW1'i aç, multimetreyi <b>VOUT+ ile VOUT−</b> arasına koy, MT3608'in trimpotunu <b>6.0 V</b> görene kadar çevir (fabrikadan 12 V+ gelebilir). Sonra SW1'i kapat.</p>
+    </div>
+
+    <h3>C · Motor</h3>
+    <ol class="notes" style="counter-reset:n 7">
+      <li><b>MT3608 VOUT+</b> → <b>motor +</b> <span class="pill opt">kalın kablo</span></li>
+      <li><b>motor −</b> → <b>Q1 orta bacak (D)</b> <span class="pill opt">kalın kablo</span></li>
+      <li class="danger"><b>D1 şeritli uç (katot)</b> → <b>motor +</b>, <b>D1 şeritsiz uç</b> → <b>motor −</b>. Doğrudan motorun uçlarına lehimle. Ters takılırsa 6 V kısa devre olur.</li>
+      <li><i>(Opsiyonel)</i> <b>C1 100 nF</b> → motorun iki ucu arasına (yönü yok).</li>
+    </ol>
+
+    <h3>D · MOSFET + kart sinyali</h3>
+    <ol class="notes" style="counter-reset:n 11">
+      <li><b>Q1 sağ bacak (S)</b> → <b>MT3608 VOUT−</b> <span class="pill opt">kalın kablo</span></li>
+      <li><b>Q1 sol bacak (G)</b> → <b>R1 220 Ω</b>'un bir ucu</li>
+      <li><b>R1'in diğer ucu</b> → <b>kart J7 soketinin RX ucu (GPIO12)</b></li>
+      <li><b>R2 10 kΩ:</b> bir ucu <b>Q1 sol bacak (G)</b>, diğer ucu <b>Q1 sağ bacak (S)</b> — doğrudan bacaklara lehimle.</li>
+      <li><b>Kart J7 GND ucu</b> → <b>Q1 sağ bacak (S)</b></li>
+      <li><b>J7 3V3</b> ve <b>J7 TX</b> uçları <b>boş</b> — bantla kapat.</li>
+    </ol>
+    <div class="callout">
+      <span class="label">J7 kablo renklerine güvenme</span>
+      <p>4 uçtan hangisinin RX, hangisinin GND olduğunu bağlamadan önce multimetreyle bul — yöntem: bölüm 05.</p>
+    </div>
+
+    <h3>E · Kartın kendisi</h3>
+    <ol class="notes" style="counter-reset:n 17">
+      <li>Kart üzerindeki <b>S3 anahtarı</b> hep <b>AÇIK</b> kalır; cihazı SW1 açıp kapatır.</li>
+      <li><b>CR2032</b> → kartın <b>J3</b> soketi (saat için)</li>
+      <li><b>USB-C</b> → şarj ve yazılım yükleme</li>
+    </ol>
+
+    <h3>Kontrol: her noktada neler birleşiyor</h3>
     <div class="tablewrap">
       <table class="mono">
-        <thead><tr><th>Bağlantı</th><th>Kablo</th><th>Not</th></tr></thead>
+        <thead><tr><th>Nokta</th><th>Buraya bağlananlar</th></tr></thead>
         <tbody>
-          <tr class="grp"><td colspan="3">Güç</td></tr>
-          <tr><td>BT1 (+) → SW1 → BAT+ düğümü</td><td>kalın</td><td>ana anahtar, ≥2 A</td></tr>
-          <tr><td>BAT+ → kart J14 (+)</td><td>MX1.25</td><td><b>polariteyi kontrol et</b> — hazır MX1.25 kablolu pillerde ters olabiliyor</td></tr>
-          <tr><td>BT1 (−) → kart J14 (−)</td><td>MX1.25</td><td></td></tr>
-          <tr><td>BAT+ → MT3608 VIN+</td><td>kalın</td><td>motor akımı kartın soketinden geçmez</td></tr>
-          <tr><td>BT1 (−) → MT3608 VIN−</td><td>kalın</td><td>yıldız nokta: BT1 (−)</td></tr>
-          <tr><td>C2 220 µF / 16 V: VIN+ ↔ VIN−</td><td>—</td><td>MT3608 girişine yakın; motor kalkışında pil çökmesini (kart reset) önler</td></tr>
-          <tr class="grp"><td colspan="3">Motor</td></tr>
-          <tr><td>MT3608 VOUT+ → M1 (+)</td><td>kalın</td><td>trimpot ile <b>6.0 V</b>'a ayarla, motoru bağlamadan önce</td></tr>
-          <tr><td>M1 (−) → Q1 Drain</td><td>kalın</td><td></td></tr>
-          <tr><td>Q1 Source → MT3608 VOUT−</td><td>kalın</td><td>VOUT− modülde VIN− ile ortak</td></tr>
-          <tr><td>D1 katot → M1 (+) · D1 anot → M1 (−)</td><td>—</td><td>motorun uçlarına, mümkün olduğunca kısa</td></tr>
-          <tr><td>C1 100 nF: M1 (+) ↔ M1 (−)</td><td>—</td><td>fırça gürültüsü, opsiyonel (motor gövdesine lehim)</td></tr>
-          <tr><td>C3 100 µF: VOUT+ ↔ VOUT− (ops.)</td><td>—</td><td>kalkış piki; ekran titrerse ekle</td></tr>
-          <tr class="grp"><td colspan="3">Sinyal — kart J7 (PH2.0-4P, “UART1”)</td></tr>
-          <tr><td>J7 RX (GPIO12) → R1 220 Ω → Q1 Gate</td><td>ince</td><td>LEDC PWM 25 kHz, yazılımda yumuşak kalkış</td></tr>
-          <tr><td>Q1 Gate → R2 10 kΩ → Q1 Source</td><td>—</td><td>pull-down, R2'yi Q1 bacaklarına lehimle</td></tr>
-          <tr><td>J7 GND → Q1 Source</td><td>ince</td><td>sinyal referansı; motor akımı bu kablodan geçmez</td></tr>
-          <tr><td>J7 3V3 · J7 TX (GPIO13)</td><td>—</td><td><b>boş</b> (GPIO13 yedek motor pini)</td></tr>
+          <tr><td>BAT+</td><td>SW1 çıkışı · J14 + · MT3608 VIN+ · C2 +</td></tr>
+          <tr><td>Toprak (pil −)</td><td>J14 − · MT3608 VIN− · C2 − · MT3608 VOUT− · Q1 S · R2 · J7 GND</td></tr>
+          <tr><td>6 V</td><td>MT3608 VOUT+ · motor + · D1 şeritli uç</td></tr>
+          <tr><td>Motor −</td><td>motor − · Q1 D · D1 şeritsiz uç</td></tr>
+          <tr><td>Gate</td><td>Q1 G · R1 · R2</td></tr>
+          <tr><td>PWM</td><td>R1 diğer ucu · J7 RX (GPIO12)</td></tr>
         </tbody>
       </table>
+    </div>
+    <p><strong>Kalın kablo</strong> sadece motor akımının yolunda: pil → SW1 → MT3608 → motor → Q1 → pil (−). Karta giden J14 ve J7 kabloları ince olabilir. Ekran motor kalkışında titrerse <b>C3 100 µF</b>'ı MT3608 VOUT+ ↔ VOUT− arasına ekle.</p>
+
+    <div class="callout tip">
+      <span class="label">Deneme sırası</span>
+      <p>1) Sadece A'yı bağla → SW1 açınca kart açılıyor mu. &nbsp;2) B'yi bağla → MT3608'i 6.0 V'a ayarla. &nbsp;3) C ve D'yi bağla → karıştırıcıyı ekrandan düşük hızda başlat.</p>
     </div>
   </section>
 
   <section id="j7">
-    <span class="label">04 — J7 pin doğrulama</span>
+    <span class="label">05 — J7 pin doğrulama</span>
     <h2>J7 soketinde hangi uç RX?</h2>
     <p>Kart şemasında J7 (PH2.0-4P) uçları <code>3V3</code>, <code>UART_OUT1_TXD</code> (GPIO13), <code>UART_OUT1_RXD</code> (GPIO12), <code>GND</code>. Fiziksel sıra soket baskısından (silkscreen) okunmalı; şemadaki numaralandırmaya güvenip kablolama yapma. Kart geldiğinde motor devresini bağlamadan önce:</p>
     <ol class="notes">
@@ -280,13 +362,13 @@
   </section>
 
   <section id="bom">
-    <span class="label">05 — Malzeme</span>
+    <span class="label">06 — Malzeme</span>
     <h2>Malzeme listesi</h2>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Parça</th><th>Değer / tip</th><th>Durum</th></tr></thead>
         <tbody>
-          <tr><td>Kart</td><td>Open Nextion ONX3248G035</td><td><span class="pill buy">alınacak</span></td></tr>
+          <tr><td>Kart</td><td>Open Nextion ONX3248G035</td><td><span class="pill ok">eldeki</span></td></tr>
           <tr><td>BT1 pil</td><td>1S LiPo 3.7 V ~2000 mAh, <b>koruma devreli (PCM)</b>, kablo uçlu</td><td><span class="pill buy">alınacak</span></td></tr>
           <tr><td>J14 kablosu</td><td>MX1.25-2P erkek uçlu kablo</td><td><span class="pill buy">alınacak</span></td></tr>
           <tr><td>J7 kablosu</td><td>PH2.0-4P kablo</td><td><span class="pill buy">alınacak</span></td></tr>
@@ -299,7 +381,7 @@
           <tr><td>R1 / R2</td><td>220 Ω / 10 kΩ</td><td><span class="pill ok">eldeki (v1)</span></td></tr>
           <tr><td>C1</td><td>100 nF seramik</td><td><span class="pill ok">eldeki (v1)</span></td></tr>
           <tr><td>M1</td><td>RF-500 6 V 3500 RPM</td><td><span class="pill ok">eldeki (v1)</span></td></tr>
-          <tr><td>RTC pili</td><td>CR2032 (MX1.25 kablolu) — <b>şarjlı LIR değil</b>: kart pili şarj etmez (BAT54C diyot)</td><td><span class="pill buy">alınacak</span></td></tr>
+          <tr><td>RTC pili (J3)</td><td>CR2032 (MX1.25 kablolu) — <b>şarjlı LIR değil</b>: kart pili şarj etmez (BAT54C diyot). RTC modülü <b>gerekmez</b>, çip kartta; bu pil sadece SW1 kapalıyken saati tutar</td><td><span class="pill buy">alınacak</span></td></tr>
           <tr><td>Hoparlör</td><td>8 Ω 1–2 W, MX1.25 kablolu (bip sesi)</td><td><span class="pill buy">alınacak</span></td></tr>
         </tbody>
       </table>
@@ -307,7 +389,7 @@
   </section>
 
   <section id="notlar">
-    <span class="label">06 — Uyarılar</span>
+    <span class="label">07 — Uyarılar</span>
     <h2>Kurulum notları</h2>
     <ol class="notes">
       <li class="danger"><b>D1 olmadan motoru çalıştırma.</b> Her PWM kapanışında (25 kHz) motorun geri-EMF darbesi Q1'e biner; katot 6 V tarafına.</li>
@@ -316,7 +398,7 @@
       <li><b>Kalın / ince kablo.</b> Motor akımı (normalde ~0.3–0.5 A @ 6 V, kalkışta 1.4 A'ya kadar; pilden ~2 katı) sadece kalın hattan dolaşmalı: BT1 → SW1 → MT3608 → M1 → Q1 → BT1 (−). Karta giden J14 ve J7 kabloları incedir, motor akımı taşımaz.</li>
       <li><b>Kart reset atarsa:</b> motor kalkışında pil gerilimi anlık düşüyordur. C2'nin MT3608 girişine yakın olduğundan emin ol, C3'ü ekle. Yazılım zaten yumuşak kalkış + düşük hızda kick-start yapıyor (<code>src/services/stir.cpp</code>).</li>
       <li><b>Düşük pil kilidi.</b> Pil %15'in altına düşünce firmware karıştırıcıyı kilitler ve bir kez bip çalar (<code>ui::tick</code>).</li>
-      <li><b>Çalışma süresi (kaba):</b> 2000 mAh ile kart tek başına ~8 saat; motor sürekli dönerse ~2 saat. Karıştırma kısa süreli olduğu için pratikte günlerce yeter. Şarj USB-C'den ~300 mA → boş pil ~7–8 saatte dolar.</li>
+      <li><b>Çalışma süresi (kaba):</b> 2000 mAh ile kart tek başına ~8 saat; motor sürekli dönerse ~2 saat. Karıştırma kısa süreli olduğu için pratikte günlerce yeter. Şarj: bölüm 02.</li>
       <li><b>Programlama:</b> USB-C takılıyken firmware yüklenir; pil bağlı olması sorun değil (kartın güç yolu USB'yi önceliklendirir).</li>
     </ol>
     <div class="callout">
@@ -326,7 +408,7 @@
   </section>
 
   <footer>
-    MixN Pro · motor bağlantı şeması · 03.11.2026 · kart ONX3248G035, motor RF-500 6 V. Kararlar: <code>docs/decisions.md</code> (P9 motor pini, P12 güç). v1 devresi: <code>../mixn/docs/wiring.html#motor</code>.
+    MixN Pro · motor, pil ve şarj bağlantısı · 03.11.2026, şarj bölümü 19.11.2026 · kart ONX3248G035, motor RF-500 6 V. Kararlar: <code>docs/decisions.md</code> (P9 motor pini, P12 güç, P23 şarj/RTC). v1 devresi: <code>../mixn/docs/wiring.html#motor</code>.
   </footer>
 </div>
 </body>

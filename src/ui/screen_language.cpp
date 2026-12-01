@@ -26,8 +26,9 @@ void pickCb(lv_event_t* e) {
 lv_obj_t* buildLanguage() {
     g_firstRun = !settings().languageChosen();
 
-    // Baslik uc dilde: kullanici henuz hangi dili okudugunu secmedi.
-    lv_obj_t* c = makeScreen("Dil / Language / Sprache", /*showBack=*/!g_firstRun,
+    // Baslik yok: uc dilli "Dil / Language / Sprache" 320 px'e sigmiyor, kirpilip
+    // kayiyordu; butonlardaki dil adlari zaten yeterli (P25).
+    lv_obj_t* c = makeScreen("", /*showBack=*/!g_firstRun,
                              ScreenId::Settings);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

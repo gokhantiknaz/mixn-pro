@@ -125,9 +125,11 @@ void speedStepCb(lv_event_t* e) {
 
 lv_obj_t* makeSpeedStep(lv_obj_t* parent, const char* sym, int dir) {
     lv_obj_t* b = lv_button_create(parent);
-    // 48x40 govde + 12px gorunmez pay: parmakla rahat (../mixn v1'de 32x32 kucuk bulundu)
-    lv_obj_set_size(b, 48, 40);
-    lv_obj_set_ext_click_area(b, 12);
+    // 56x48 govde + 8 px gorunmez pay. LVGL cocugun payini ancak dokunus ust
+    // kutunun (sliderRow) icindeyse sayar -> satira dikey bosluk verildi (asagida).
+    // (../mixn v1'de 32x32 kucuk bulundu; 48x40 de kartta iska geciyordu.)
+    lv_obj_set_size(b, 56, 48);
+    lv_obj_set_ext_click_area(b, 8);
     styleActionButton(b, kColSurface2);
     lv_obj_set_style_text_font(b, fontH2(), 0);
     lv_obj_add_event_cb(b, speedStepCb, LV_EVENT_CLICKED,
@@ -210,17 +212,22 @@ lv_obj_t* buildStir() {
     lv_obj_set_height(sliderRow, LV_SIZE_CONTENT);
     lv_obj_set_style_bg_opa(sliderRow, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(sliderRow, 0, 0);
-    lv_obj_set_style_pad_all(sliderRow, 0, 0);
+    lv_obj_set_style_pad_hor(sliderRow, 0, 0);
+    lv_obj_set_style_pad_ver(sliderRow, 8, 0);  // butonlarin dikey dokunma payi bu alanda
     lv_obj_remove_flag(sliderRow, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(sliderRow, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(sliderRow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+    // [-] [cubuk] [+] ortada bir grup; cubuk kart boyunca uzamasin (kisa ve ince).
+    lv_obj_set_flex_align(sliderRow, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(sliderRow, 8, 0);
+    // Topuz 0/100'de cubugun ~9 px disina tasar; aralik + kucuk topuz payi
+    // kaydiricinin "-"/"+" uzerine dokunmayi calmasini engeller.
+    lv_obj_set_style_pad_column(sliderRow, 16, 0);
 
     makeSpeedStep(sliderRow, "-", -1);
 
     g_speedSlider = lv_slider_create(sliderRow);
-    lv_obj_set_flex_grow(g_speedSlider, 1);
+    lv_obj_set_size(g_speedSlider, 120, 8);
+    lv_obj_set_ext_click_area(g_speedSlider, 4);  // varsayilan LV_DPX(8) "-"ye tasiyordu
     lv_slider_set_range(g_speedSlider, 0, 100);
     lv_slider_set_value(g_speedSlider, s.speed(), LV_ANIM_OFF);
     lv_obj_set_style_bg_color(g_speedSlider, lv_color_hex(kColAccent), LV_PART_INDICATOR);

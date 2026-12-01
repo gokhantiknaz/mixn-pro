@@ -289,10 +289,7 @@ lv_obj_t* buildHome() {
     lv_obj_set_style_border_width(stir, 1, 0);
     lv_obj_set_style_border_color(stir, lv_color_hex(kColAccent), 0);
     lv_obj_set_style_border_opa(stir, LV_OPA_40, 0);
-    snprintf(buf, sizeof(buf), LV_SYMBOL_TINT "  %s", tr(Str::DOSE));
-    lv_obj_t* dose = actionBtn(crow, buf, kColSurface2, ScreenId::Dose);
-    lv_obj_set_height(dose, 34);
-    lv_obj_set_flex_grow(dose, 1);
+    // Dozaj butonu yok: dozaj ayarlari tek yerde, Ayarlar -> Dozaj ayarlari (P26).
 
     return lv_obj_get_parent(c);
 }

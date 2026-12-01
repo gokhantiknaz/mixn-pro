@@ -3,9 +3,7 @@
 #include <Arduino.h>
 #include <stdio.h>
 
-#include "hal/buzzer.h"
 #include "hal/display.h"
-#include "hal/power.h"
 #include "model/parameter.h"
 #include "services/settings.h"
 #include "services/stir.h"
@@ -37,10 +35,7 @@ lv_obj_t* g_clockLabel = nullptr;
 lv_obj_t* g_titleLabel = nullptr;
 bool g_hasBack = false;  // aktif ekranda geri var mi (kenardan kaydirma icin)
 lv_obj_t* g_stirIcon = nullptr;
-lv_obj_t* g_batLabel = nullptr;
 uint32_t g_lastClockMs = 0;
-uint32_t g_lastBatMs = 0;
-bool g_batLow = false;
 
 // Ekran uykusu: 10 dk dokunma/tus hareketi olmazsa arka isik kapanir,
 // herhangi bir dokunuşta (LVGL'in kendi aktivite sayacina gore) geri acilir.
@@ -110,14 +105,6 @@ void attachSwipeBack() {
     }
 }
 
-const char* batterySymbol(uint8_t pct) {
-    if (pct >= 80) return LV_SYMBOL_BATTERY_FULL;
-    if (pct >= 55) return LV_SYMBOL_BATTERY_3;
-    if (pct >= 30) return LV_SYMBOL_BATTERY_2;
-    if (pct >= 12) return LV_SYMBOL_BATTERY_1;
-    return LV_SYMBOL_BATTERY_EMPTY;
-}
-
 void refreshHeader() {
     if (g_clockLabel) {
         char buf[16];
@@ -126,21 +113,6 @@ void refreshHeader() {
         } else {
             uint32_t s = millis() / 1000;  // saat ayarli degil: calisma suresi
             lv_label_set_text_fmt(g_clockLabel, "%02u:%02u", (s / 60) % 100, s % 60);
-        }
-    }
-    if (g_batLabel) {
-        if (hal::batteryValid()) {
-            uint8_t pct = hal::batteryPercent();
-            char p[12];
-            formatPercent(pct, p, sizeof(p));
-            lv_label_set_text_fmt(g_batLabel, "%s %s",
-                                  hal::batteryCharging() ? LV_SYMBOL_CHARGE : batterySymbol(pct),
-                                  p);
-            lv_obj_set_style_text_color(
-                g_batLabel, lv_color_hex(g_batLow ? kColHigh : kColMuted), 0);
-        } else {
-            lv_label_set_text(g_batLabel, LV_SYMBOL_USB);
-            lv_obj_set_style_text_color(g_batLabel, lv_color_hex(kColMuted), 0);
         }
     }
     if (g_stirIcon && g_stir) {
@@ -178,13 +150,6 @@ void applyLanguage(i18n::Lang l) {
 void tick() {
     uint32_t now = millis();
 
-    if (now - g_lastBatMs >= 4000) {
-        g_lastBatMs = now;
-        const bool wasLow = g_batLow;
-        g_batLow = hal::batteryLow();
-        if (g_stir) g_stir->setLocked(g_batLow);
-        if (g_batLow && !wasLow) hal::buzzerBeep(500, 220);  // dusuk pile gecis - bir kez
-    }
     if (now - g_lastClockMs >= 500) {
         g_lastClockMs = now;
         refreshHeader();
@@ -259,7 +224,7 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     lv_obj_set_style_pad_ver(hdr, 0, 0);
     lv_obj_set_style_pad_column(hdr, 4, 0);
     lv_obj_remove_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
-    // [geri] [baslik - kalan genislik, sigmazsa "..."] [karistirici pil saat]
+    // [geri] [baslik - kalan genislik, sigmazsa "..."] [karistirici saat]
     lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -287,7 +252,8 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     lv_obj_set_width(t, 0);
     lv_obj_set_flex_grow(t, 1);
 
-    // sag kume: [karistirici] [pil] [saat] - gizlenenler daralir
+    // sag kume: [karistirici] [saat] - gizlenenler daralir
+    // (pil gostergesi kaldirildi: P24)
     lv_obj_t* rt = lv_obj_create(hdr);
     lv_obj_set_size(rt, LV_SIZE_CONTENT, kHeaderH);
     lv_obj_set_style_bg_opa(rt, LV_OPA_TRANSP, 0);
@@ -302,10 +268,6 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     g_stirIcon = lv_label_create(rt);
     lv_obj_set_style_text_font(g_stirIcon, fontBody(), 0);
     lv_obj_add_flag(g_stirIcon, LV_OBJ_FLAG_HIDDEN);
-
-    g_batLabel = lv_label_create(rt);
-    lv_obj_set_style_text_color(g_batLabel, lv_color_hex(kColMuted), 0);
-    lv_obj_set_style_text_font(g_batLabel, fontBody(), 0);
 
     g_clockLabel = lv_label_create(rt);
     lv_obj_set_style_text_color(g_clockLabel, lv_color_hex(kColMuted), 0);

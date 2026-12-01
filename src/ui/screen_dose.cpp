@@ -240,7 +240,8 @@ void productTapCb(lv_event_t*) { openPicker(); }
 // ---- Dozaj: son olcum -> hedef, secili urun ve hacimle ----
 
 lv_obj_t* buildDose() {
-    lv_obj_t* c = makeScreen(tr(Str::DOSE), /*showBack=*/true);
+    // Sadece Ayarlar'dan aciliyor (P26) -> geri = Ayarlar.
+    lv_obj_t* c = makeScreen(tr(Str::DOSE), /*showBack=*/true, ScreenId::Settings);
     lv_obj_set_style_pad_row(c, kGapTight, 0);
 
     const uint16_t tankL = settings().tankLiters();

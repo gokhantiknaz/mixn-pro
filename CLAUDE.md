@@ -17,13 +17,14 @@ doğrulandı.
 İlk açılışta kartta doğrulanacaklar:
 1. Ekran görüntüsü düzgün mü (yön, renk/BGR, ayna). Rotation 0 = vendor varsayılanı.
 2. Dokunmatik koordinatları ekranla hizalı mı; CST826 `begin()` logu.
-3. Pil gerilimi multimetreyle karşılaştır (`power.cpp` `kDivider` ≈1.488).
+3. (30.11.2026: pil göstergesi arayüzden kaldırıldı, P24 — 3–5 sadece tezgâh ölçümü için.)
+   Pil gerilimi multimetreyle karşılaştır (`power.cpp` `kDivider` ≈1.488).
 4. Şarj göstergesi (PCF8574 P2) USB takılı/çekili iken doğru mu (şemaya göre HIGH = şarj).
 5. Pil takılı değilken pil göstergesi ne gösteriyor (şarj çıkışı ~4.2 V → %100 görünebilir).
 6. Hoparlörden bip (I2S + amfi P0), açılışta "pat" sesi var mı.
 7. RTC (BL8563) okunuyor mu; pil takılıyken saat korunuyor mu.
 8. Motor IO12 PWM: açılışta motor kıpırdamamalı. J7 uç sırası ve motor devresi:
-   `docs/wiring.html` (bölüm 04 doğrulama, sonda ilk çalıştırma sırası).
+   `docs/wiring.html` (bölüm 05 doğrulama, sonda ilk çalıştırma sırası).
 9. İlk açılışta dil seçici geliyor mu; ğ/ş/ı/İ/ä/ö/ü/ß düzgün çiziliyor mu; Almanca
    başlık/butonlar taşıyor mu (özellikle Ana Panel sekmeleri, karıştırıcı çalışırken başlık).
 
