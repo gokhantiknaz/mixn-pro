@@ -31,6 +31,8 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 | P24 | Pil gostergesi | Ust bardaki pil yuzdesi/ikonu ve ona bagli dusuk pil kilidi (karistirici kilidi + bip) kaldirildi: kartta guvenilir calismadi. Kod vendor 08_battery_test ile ayni (GPIO4, 1.05M/2.15M, `analogReadMilliVolts`), yazilim hatasi bulunamadi; olcum sadece terminal gerilimi (USB/sarjda IP4054 cikisini, SW1 kapaliyken pilsiz J14 ucunu okur). `hal/power.*` tezgah olcumu icin duruyor, arayuz kullanmiyor. Asiri desarj korumasi LiPo'nun kendi devresinde. | 30.11.2026 |
 | P25 | Dil secici | Dil ekraninin ust bar basligi ("Dil / Language / Sprache") kaldirildi: 320 px'e sigmiyor, kayiyordu. Ekranda sadece dil butonlari; Ayarlar'dan acilinca geri oku duruyor. | 30.11.2026 |
 | P26 | Dozaj girisi | Ana ekrandaki Dozaj butonu kaldirildi; dozaj ekranina tek giris Ayarlar -> Dozaj ayarlari, geri = Ayarlar. Ana ekran Son Durum panelindeki KH/Ca/Mg "+ml" bilgisi (P22) duruyor. | 30.11.2026 |
+| P27 | WiFi + AquaWiz | Pro'nun tanimi genisledi (kullanici onayi): Ultra'daki WiFi + AquaWiz bulut okuma Pro'ya da geldi; Ultra'dan farki renk okuyucu (ve Ultra'nin sonraki ek ozellikleri) kalir. Kod Ultra'dan aynen: `src/net/` (WiFi + NTP, AquaWiz HTTPS istemcisi, ayri FreeRTOS gorevi), `model/aquawiz` (+ native test), Ultra kararlari U8, U11, U12, U15, U18 burada da gecerli (AquaWiz salt okunur, kendiliginden yeniden giris yok, olcumler kayit deposuna yazilmaz, dozaj sadece elle girilen KH ile). NTP saati BL8563'e yazilir. Ekran uykusu ayari da geldi (Ultra U16: 1/5/10/30 dk, 1/2/8 sa, Kapali, Diger; "AquaWiz ekraninda acik kalsin"; NVS `sleepmin`, `awawake`). 16 MB flash -> yer sorunu yok. `LV_MEM_SIZE` 40 -> 64 KB. | 03.12.2026 |
+| P28 | Dikey AquaWiz arayuzu | Taslak (iki secenekten A'lar secildi). Ana ekran: Ana Panel / Ayarlar sekmeleri kalkti, Ayarlar ust bardaki disli (Ultra gibi); AquaWiz hesabi varsa sekmelerin yerine 32 px AquaWiz seridi (KH hedefe gore renkli, pH, gecen sure; dokununca pano), Son Durum satirlari 31 px; hesap yoksa satirlar 38 px. AquaWiz panosu tek gorunum: ustte KH ve pH gostergeleri yan yana (136 px halka, deger 28 px - 42 px sigmiyor; altinda 24 saat araligi + hedef / pH(O)), ortada 24 saat grafigi, altta Bugun (dokununca Gunluk doz) / Kalan / pH probu kutucuklari, en altta durum + son olcum. Ultra'nin gorunum degistirme ikonu ve `awview` ayari Pro'da yok. AquaWiz ayarlari, Gunluk doz, WiFi tek sutun. Metin klavyesi 5 sira (rakamlar her modda ustte, ~28 x 44 px tus), Tamam/Iptal klavyenin ustunde. Ayarlar'a Ekran uykusu, WiFi (ag adi) ve AquaWiz (durum) satirlari. Ust barda WiFi ikonu (bagli yesil, baglaniyor mavi, degilse gri - Ultra ile ayni). Dogrulama: `uisim` env (Ultra'dan, 320x480 PNG). | 03.12.2026 |
 
 ## Acik konular
 
@@ -38,6 +40,9 @@ Tarih formati: GG.AA.YYYY. Onceki kararlar (v1): `../mixn/docs/decisions.md`.
 - LittleFS bolum boyutu (su an `default_16MB.csv`).
 - Almanca ceviri anadili Almanca biri tarafindan okunmali (akvaryum terimleri).
 - EN tarih bicimi: `gg/aa/yyyy` secildi; ABD pazari hedeflenirse `aa/gg` tartisilmali.
+- WiFi / AquaWiz kartta dogrulanmadi (P27): kutu icinde WiFi sinyali olculmeli (Ultra'da -86 dBm'de
+  koptu, -70'ten iyi olmali); saat dilimi sabit Turkiye (`net/wifi.cpp` `kTz`, Ultra ile ayni acik konu).
+- Metin klavyesi tuslari ~4,3 mm genis (P28): kartta parmakla denenmeli.
 - `../mixn-ultra`: model `ParamInfo::name` ve `statusLabel()` kaldirildi, `Settings`'e dil eklendi -
   ayni i18n yapisi oraya da tasinmali. Dozaj (P16) da: `model/dosing` + Settings dozaj alanlari.
   P19 karistirici otomatik durma / `stirspd`, P21 16 baytlik `Record` + 1000 kayit da.

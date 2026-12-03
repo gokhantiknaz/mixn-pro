@@ -45,6 +45,8 @@ void Settings::begin() {
         brightness_ = p.getUChar("bright", 80);
         language_ = p.getUChar("lang", kLangUnset);
         stirSpeed_ = p.getUChar("stirspd", 60);
+        sleepMin_ = p.getUShort("sleepmin", 10);
+        awAwake_ = p.getUChar("awawake", 1) != 0;
         tankLiters_ = p.getUShort("tank", 0);
         char key[8];
         for (int i = 0; i < kCount; ++i) {
@@ -61,6 +63,7 @@ void Settings::begin() {
     if (brightness_ < 10) brightness_ = 10;
     if (brightness_ > 100) brightness_ = 100;
     if (stirSpeed_ > 100) stirSpeed_ = 100;
+    if (sleepMin_ > kMaxSleepMin) sleepMin_ = 10;
     for (int i = 0; i < kCount; ++i) {
         // tablo kucultulduyse ya da urun baska parametreye aitse secimi dusur
         if (product_[i] >= 0) {
@@ -114,6 +117,25 @@ void Settings::setLanguage(uint8_t lang) {
     Preferences p;
     if (!p.begin(kNs, /*readOnly=*/false)) return;
     p.putUChar("lang", language_);
+    p.end();
+}
+
+void Settings::setSleepMinutes(uint16_t minutes) {
+    if (minutes > kMaxSleepMin) minutes = kMaxSleepMin;
+    if (minutes == sleepMin_) return;
+    sleepMin_ = minutes;
+    Preferences p;
+    if (!p.begin(kNs, /*readOnly=*/false)) return;
+    p.putUShort("sleepmin", sleepMin_);
+    p.end();
+}
+
+void Settings::setAwKeepAwake(bool on) {
+    if (on == awAwake_) return;
+    awAwake_ = on;
+    Preferences p;
+    if (!p.begin(kNs, /*readOnly=*/false)) return;
+    p.putUChar("awawake", awAwake_ ? 1 : 0);
     p.end();
 }
 

@@ -1,0 +1,32 @@
+{
+    // Terminal > Run Task... (Ctrl+Shift+P > "Tasks: Run Task")
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "MixN: uisim derle",
+            "type": "process",
+            "command": "${userHome}/.platformio/penv/Scripts/platformio.exe",
+            "args": ["run", "-e", "uisim"],
+            "problemMatcher": ["$gcc"],
+            "presentation": { "reveal": "silent", "panel": "shared" }
+        },
+        {
+            "label": "MixN: arayuz demosu (canli)",
+            "detail": "Arayuzu pencerede calistirir; fare = dokunmatik, S = ekran goruntusu, Esc = cik",
+            "type": "process",
+            "command": "${workspaceFolder}/.pio/build/uisim/program.exe",
+            "args": ["--live", "${workspaceFolder}/docs/shots"],
+            "dependsOn": "MixN: uisim derle",
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+        },
+        {
+            "label": "MixN: ekran goruntuleri (docs/shots)",
+            "type": "process",
+            "command": "${workspaceFolder}/.pio/build/uisim/program.exe",
+            "args": ["${workspaceFolder}/docs/shots"],
+            "dependsOn": "MixN: uisim derle",
+            "problemMatcher": []
+        }
+    ]
+}

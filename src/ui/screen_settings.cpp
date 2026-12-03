@@ -1,4 +1,5 @@
 #include <lvgl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,6 +7,7 @@
 
 #include "hal/display.h"
 #include "model/parameter.h"
+#include "net/net.h"
 #include "services/settings.h"
 #include "services/test_store.h"
 #include "services/time_service.h"
@@ -284,6 +286,148 @@ void aboutCb(lv_event_t*) {
     lv_screen_load_anim(lv_obj_get_parent(c), LV_SCR_LOAD_ANIM_FADE_IN, 150, 0, true);
 }
 
+// ---- ekran uykusu (Ultra U16, Pro P27) ----
+
+lv_obj_t* g_sleepModal = nullptr;
+constexpr uint16_t kSleepPresets[] = {1, 5, 10, 30, 60, 120, 480, 0};  // dk; 0 = hic
+
+void formatSleep(uint16_t min, char* out, int cap) {
+    if (min == 0)
+        lv_snprintf(out, cap, "%s", tr(Str::SLEEP_NEVER));
+    else if (min % 60 == 0)
+        lv_snprintf(out, cap, tr(Str::SLEEP_H_FMT), min / 60);
+    else
+        lv_snprintf(out, cap, tr(Str::SLEEP_MIN_FMT), min);
+}
+
+void sleepClose() {
+    if (g_sleepModal) lv_obj_delete(g_sleepModal);
+}
+
+void sleepPickCb(lv_event_t* e) {
+    const auto min = static_cast<uint16_t>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)));
+    settings().setSleepMinutes(min);
+    sleepClose();
+    open(ScreenId::Settings);
+}
+
+void sleepCustomCb(lv_event_t*) {
+    sleepClose();
+    openNumpad(tr(Str::SLEEP_CUSTOM), /*allowDecimal=*/false, [](float v) {
+        long m = lroundf(v);
+        if (m < 0) m = 0;
+        if (m > mixn::Settings::kMaxSleepMin) m = mixn::Settings::kMaxSleepMin;
+        settings().setSleepMinutes(static_cast<uint16_t>(m));
+        open(ScreenId::Settings);
+    });
+}
+
+void sleepAwakeCb(lv_event_t* e) {
+    auto* sw = static_cast<lv_obj_t*>(lv_event_get_target(e));
+    settings().setAwKeepAwake(lv_obj_has_state(sw, LV_STATE_CHECKED));
+}
+
+lv_obj_t* sleepButton(lv_obj_t* parent, const char* txt, bool selected, lv_event_cb_t cb,
+                      void* user) {
+    lv_obj_t* b = lv_button_create(parent);
+    lv_obj_set_size(b, 1, kRowH);
+    lv_obj_set_flex_grow(b, 1);
+    styleActionButton(b, selected ? kColPrimary : kColSurface);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    lv_obj_t* l = lv_label_create(b);
+    lv_label_set_text(l, txt);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_max_width(l, lv_pct(100), 0);
+    lv_obj_center(l);
+    return b;
+}
+
+void sleepOpenCb(lv_event_t*) {
+    sleepClose();
+    g_sleepModal = lv_obj_create(lv_screen_active());
+    lv_obj_t* m = g_sleepModal;
+    lv_obj_set_size(m, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(m, lv_color_hex(kColBg), 0);
+    lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(m, 0, 0);
+    lv_obj_set_style_radius(m, 0, 0);
+    lv_obj_set_style_pad_all(m, 10, 0);
+    lv_obj_set_style_pad_row(m, 8, 0);
+    lv_obj_remove_flag(m, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(m, LV_FLEX_FLOW_COLUMN);
+    lv_obj_add_event_cb(m, [](lv_event_t* e) {
+        if (lv_event_get_target(e) == g_sleepModal) g_sleepModal = nullptr;
+    }, LV_EVENT_DELETE, nullptr);
+
+    // ust satir: baslik + kapat
+    lv_obj_t* top = box(m, LV_FLEX_FLOW_ROW, 8);
+    lv_obj_set_size(top, lv_pct(100), 36);
+    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t* tl = lv_label_create(top);
+    lv_label_set_text(tl, tr(Str::SLEEP));
+    lv_obj_set_style_text_font(tl, fontH2(), 0);
+    lv_obj_set_style_text_color(tl, lv_color_hex(kColText), 0);
+    lv_obj_t* x = lv_button_create(top);
+    lv_obj_set_size(x, LV_SIZE_CONTENT, 36);
+    styleActionButton(x, kColSurface2);
+    lv_obj_set_style_pad_hor(x, 14, 0);
+    lv_obj_add_event_cb(x, [](lv_event_t*) { sleepClose(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* xl = lv_label_create(x);
+    lv_label_set_text(xl, tr(Str::CANCEL));
+    lv_obj_center(xl);
+
+    // hazir sureler: 4 satir x 2 (320 px dikey)
+    const uint16_t cur = settings().sleepMinutes();
+    bool preset = false;
+    char buf[48];
+    for (int r = 0; r < 4; ++r) {
+        lv_obj_t* row = box(m, LV_FLEX_FLOW_ROW, 8);
+        lv_obj_set_width(row, lv_pct(100));
+        for (int i = r * 2; i < r * 2 + 2; ++i) {
+            const uint16_t v = kSleepPresets[i];
+            formatSleep(v, buf, sizeof(buf));
+            if (v == cur) preset = true;
+            sleepButton(row, buf, v == cur, sleepPickCb,
+                        reinterpret_cast<void*>(static_cast<uintptr_t>(v)));
+        }
+    }
+    // serbest giris (dakika); secili deger hazirlarda yoksa burada gorunur
+    if (preset) {
+        lv_snprintf(buf, sizeof(buf), "%s", tr(Str::SLEEP_CUSTOM));
+    } else {
+        char v[24];
+        formatSleep(cur, v, sizeof(v));
+        lv_snprintf(buf, sizeof(buf), "%s: %s", tr(Str::SLEEP_CUSTOM), v);
+    }
+    lv_obj_t* crow = box(m, LV_FLEX_FLOW_ROW, 8);
+    lv_obj_set_width(crow, lv_pct(100));
+    sleepButton(crow, buf, !preset, sleepCustomCb, nullptr);
+
+    // AquaWiz acikken uyuma
+    lv_obj_t* aw = lv_obj_create(m);
+    lv_obj_set_size(aw, lv_pct(100), LV_SIZE_CONTENT);
+    styleCard(aw);
+    lv_obj_set_style_pad_ver(aw, 10, 0);
+    lv_obj_set_style_pad_column(aw, 10, 0);
+    lv_obj_set_style_pad_hor(aw, 12, 0);
+    lv_obj_remove_flag(aw, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(aw, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(aw, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t* al = lv_label_create(aw);
+    lv_label_set_text(al, tr(Str::SLEEP_AW_AWAKE));
+    lv_label_set_long_mode(al, LV_LABEL_LONG_WRAP);  // 320 px'te iki satira inebilir
+    lv_obj_set_width(al, 1);
+    lv_obj_set_flex_grow(al, 1);
+    lv_obj_set_style_text_color(al, lv_color_hex(kColText), 0);
+    lv_obj_t* sw = lv_switch_create(aw);
+    lv_obj_set_size(sw, 52, 28);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(kColAccent2), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (settings().awKeepAwake()) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(sw, sleepAwakeCb, LV_EVENT_VALUE_CHANGED, nullptr);
+}
+
 // ---- dozaj (ayri ekran: screen_dose.cpp) ----
 
 void doseCb(lv_event_t*) { open(ScreenId::Dose); }
@@ -292,13 +436,35 @@ void doseCb(lv_event_t*) { open(ScreenId::Dose); }
 
 void languageCb(lv_event_t*) { open(ScreenId::Language); }
 
+// ---- ag ----
+
+void wifiCb(lv_event_t*) { open(ScreenId::Wifi); }
+void awCb(lv_event_t*) { open(net::awConfigured() ? ScreenId::AwSetup : ScreenId::AquaWiz); }
+
+// Tiklanabilir satir karti: solda baslik, sagda deger (renkli).
+lv_obj_t* valueRow(lv_obj_t* parent, const char* name, const char* value, uint32_t col,
+                   lv_event_cb_t cb) {
+    lv_obj_t* box = card(parent, /*rowFlow=*/true);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(box, cb, LV_EVENT_CLICKED, nullptr);
+    title(box, name);
+    lv_obj_t* val = lv_label_create(box);
+    lv_label_set_text(val, value);
+    lv_label_set_long_mode(val, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_max_width(val, 170, 0);
+    lv_obj_set_style_text_color(val, lv_color_hex(col), 0);
+    return box;
+}
+
 }  // namespace
 
 void debugOpenTimeSet() { timeSetCb(nullptr); }
+void debugOpenSleep() { sleepOpenCb(nullptr); }
 
 lv_obj_t* buildSettings() {
     g_brightVal = nullptr;
     g_confirm = nullptr;
+    g_sleepModal = nullptr;
 
     lv_obj_t* c = makeScreen(tr(Str::SETTINGS), /*showBack=*/true);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
@@ -359,6 +525,42 @@ lv_obj_t* buildSettings() {
         lv_obj_t* val = lv_label_create(box);
         lv_label_set_text(val, i18n::langName(i18n::lang()));
         lv_obj_set_style_text_color(val, lv_color_hex(kColMuted), 0);
+    }
+
+    // --- ekran uykusu ---
+    {
+        char v[24];
+        formatSleep(settings().sleepMinutes(), v, sizeof(v));
+        valueRow(c, tr(Str::SLEEP), v, kColMuted, sleepOpenCb);
+    }
+
+    // --- WiFi (bagli ag adi ya da durum) ---
+    {
+        char v[48];
+        uint32_t col = kColMuted;
+        const net::WifiState ws = net::wifiState();
+        if (!net::wifiConfigured()) {
+            lv_snprintf(v, sizeof(v), "%s", tr(Str::WIFI_OFF));
+            col = kColFaint;
+        } else if (ws == net::WifiState::Connected) {
+            lv_snprintf(v, sizeof(v), LV_SYMBOL_WIFI " %s", net::wifiSsid());
+        } else {
+            lv_snprintf(v, sizeof(v), "%s", net::wifiSsid());
+            col = kColLow;
+        }
+        lv_obj_t* r = valueRow(c, tr(Str::WIFI), v, col, wifiCb);
+        if (ws == net::WifiState::Connected) {
+            lv_obj_set_style_text_color(lv_obj_get_child(r, 1), lv_color_hex(kColText), 0);
+        }
+    }
+
+    // --- AquaWiz (durum) ---
+    {
+        net::AwSnapshot s;
+        net::awSnapshot(s);
+        char v[64];
+        const uint32_t col = awStatusText(s, v, sizeof(v));
+        valueRow(c, tr(Str::AQUAWIZ), v, col, awCb);
     }
 
     // CST826 kapasitif: dokunmatik kalibrasyonu gerekmiyor, buton kaldirildi.

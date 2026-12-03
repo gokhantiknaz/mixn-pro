@@ -67,6 +67,12 @@ void TimeService::tick(uint32_t nowMs) {
     if (e > kMinValid) applyEpoch(e, /*persist=*/false, /*toRtc=*/false);
 }
 
+void TimeService::noteNtpSync() {
+    ntp_ = true;
+    applyEpoch(time(nullptr), /*persist=*/true, /*toRtc=*/true);
+    Serial.println("[time] NTP ile ayarlandi");
+}
+
 bool TimeService::isSet() const { return set_ || time(nullptr) > kMinValid; }
 
 void TimeService::setDateTime(int year, int mon, int day, int hour, int min) {

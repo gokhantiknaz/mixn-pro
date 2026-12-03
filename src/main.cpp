@@ -5,6 +5,7 @@
 #include "hal/display.h"
 #include "hal/keypad.h"
 #include "hal/power.h"
+#include "net/net.h"
 #include "services/settings.h"
 #include "services/stir.h"
 #include "services/test_store.h"
@@ -32,6 +33,8 @@ void setup() {
     g_stir.begin();
     g_stir.setSpeed(g_settings.stirSpeed());  // son kullanilan hiz
     g_time.begin();
+    net::wifiBegin();
+    net::awBegin();
 
     ui::init(&g_store, &g_settings, &g_stir, &g_time);
 
@@ -51,6 +54,9 @@ void loop() {
     uint32_t now = millis();
     g_stir.tick(now);
     g_time.tick(now);
+    net::wifiTick(now);
+    if (net::takeNtpSynced()) g_time.noteNtpSync();
+    net::awTick(now);
     lv_timer_handler();
     ui::tick();
     delay(5);

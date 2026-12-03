@@ -23,6 +23,10 @@ lv_obj_t* buildStir();
 lv_obj_t* buildLanguage();
 lv_obj_t* buildDose();
 lv_obj_t* buildDoseParam();
+lv_obj_t* buildWifi();
+lv_obj_t* buildAquaWiz();
+lv_obj_t* buildAwSetup();
+lv_obj_t* buildAwDose();
 
 namespace {
 mixn::TestStore* g_store = nullptr;
@@ -33,14 +37,51 @@ ScreenId g_current = ScreenId::Home;
 ScreenId g_backTarget = ScreenId::Home;
 lv_obj_t* g_clockLabel = nullptr;
 lv_obj_t* g_titleLabel = nullptr;
+lv_obj_t* g_headerRight = nullptr;
+lv_obj_t* g_wifiIcon = nullptr;
 bool g_hasBack = false;  // aktif ekranda geri var mi (kenardan kaydirma icin)
 lv_obj_t* g_stirIcon = nullptr;
 uint32_t g_lastClockMs = 0;
+uint32_t g_lastAwCheckMs = 0;
+uint32_t g_lastAgeMs = 0;
+uint32_t g_awKey = 0;  // ekran kurulurken AquaWiz verisinin ozeti
 
-// Ekran uykusu: 10 dk dokunma/tus hareketi olmazsa arka isik kapanir,
-// herhangi bir dokunuşta (LVGL'in kendi aktivite sayacina gore) geri acilir.
-constexpr uint32_t kSleepMs = 10 * 60 * 1000;
+// Her 30 s tazelenen "35 dk once" etiketleri (awTrackAgeLabel).
+struct AgeLabel {
+    lv_obj_t* label;
+    time_t ts;
+    bool full;
+};
+AgeLabel g_ages[2];
+int g_ageCount = 0;
+
+// AquaWiz'den gosterilen veri degisti mi? (Ana ekran / AquaWiz ekrani yeniden kurulur.)
+uint32_t awKey() {
+    net::AwSnapshot s;
+    net::awSnapshot(s);
+    net::AwState st = s.state;
+    if (s.hasReading && st == net::AwState::Fetching) st = net::AwState::Ok;  // gorunus ayni
+    uint32_t k = static_cast<uint32_t>(st) * 2654435761u;
+    k ^= static_cast<uint32_t>(s.latest.ts);
+    k ^= s.hasInfo ? 0x9E3779B9u : 0u;
+    k ^= static_cast<uint32_t>(s.loginError) << 12;
+    k ^= static_cast<uint32_t>(s.httpCode) * 31u;
+    k ^= net::awConfigured() ? 0x55u : 0u;
+    return k;
+}
+
+// Ekran uykusu (Ultra U16): Ayarlar'daki sure (varsayilan 10 dk, 0 = hic) boyunca
+// dokunma/tus olmazsa arka isik kapanir, herhangi bir dokunusta (LVGL aktivite sayaci)
+// geri acilir. Ayar aciksa AquaWiz ekranlari gorunurken uyumaz.
 bool g_screenAsleep = false;
+
+bool sleepAllowed() {
+    if (!g_settings || g_settings->sleepMinutes() == 0) return false;
+    if (g_settings->awKeepAwake() &&
+        (g_current == ScreenId::AquaWiz || g_current == ScreenId::AwDose))
+        return false;
+    return true;
+}
 
 lv_obj_t* buildById(ScreenId id) {
     switch (id) {
@@ -52,15 +93,25 @@ lv_obj_t* buildById(ScreenId id) {
         case ScreenId::Language: return buildLanguage();
         case ScreenId::Dose:     return buildDose();
         case ScreenId::DoseParam: return buildDoseParam();
+        case ScreenId::Wifi:     return buildWifi();
+        case ScreenId::AquaWiz:  return buildAquaWiz();
+        case ScreenId::AwSetup:  return buildAwSetup();
+        case ScreenId::AwDose:   return buildAwDose();
         case ScreenId::Home:
         default:                 return buildHome();
     }
 }
 
+lv_obj_t* buildAndKey(ScreenId id) {
+    lv_obj_t* scr = buildById(id);
+    g_awKey = awKey();
+    return scr;
+}
+
 // Geri: yeni ekran soldan kayarak gelir (telefonlardaki gibi).
 void goBack() {
     g_current = g_backTarget;
-    lv_obj_t* scr = buildById(g_backTarget);
+    lv_obj_t* scr = buildAndKey(g_backTarget);
     lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_RIGHT, 220, 0, /*auto_del=*/true);
 }
 
@@ -126,6 +177,15 @@ void refreshHeader() {
             lv_obj_add_flag(g_stirIcon, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    if (g_wifiIcon) {
+        // Bagli = yesil, baglaniyor = mavi, diger her durum (ag girilmedi dahil) = gri.
+        const net::WifiState ws = net::wifiState();
+        const uint32_t col = ws == net::WifiState::Connected    ? kColIdeal
+                             : ws == net::WifiState::Connecting ? kColPrimary
+                                                                : kColFaint;
+        lv_obj_set_style_text_color(g_wifiIcon, lv_color_hex(col), 0);
+        lv_obj_clear_flag(g_wifiIcon, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 }  // namespace
 
@@ -155,11 +215,32 @@ void tick() {
         refreshHeader();
     }
 
+    // AquaWiz yeni olcum / durum: onu gosteren ekrani yeniden kur (saatte birkac kez).
+    if (now - g_lastAwCheckMs >= 1000) {
+        g_lastAwCheckMs = now;
+        if ((g_current == ScreenId::Home || g_current == ScreenId::AquaWiz ||
+             g_current == ScreenId::AwDose) &&
+            !g_screenAsleep && awKey() != g_awKey) {
+            refreshCurrent();
+        }
+    }
+    if (now - g_lastAgeMs >= 30000) {
+        g_lastAgeMs = now;
+        char buf[64];
+        for (int i = 0; i < g_ageCount; ++i) {
+            if (!g_ages[i].label) continue;
+            awAgeText(g_ages[i].ts, g_ages[i].full, buf, sizeof(buf));
+            lv_label_set_text(g_ages[i].label, buf);
+        }
+    }
+
     const uint32_t idleMs = lv_display_get_inactive_time(nullptr);
-    if (!g_screenAsleep && idleMs >= kSleepMs) {
+    const uint32_t sleepMs =
+        g_settings ? static_cast<uint32_t>(g_settings->sleepMinutes()) * 60u * 1000u : 0;
+    if (!g_screenAsleep && sleepAllowed() && idleMs >= sleepMs) {
         g_screenAsleep = true;
         hal::setBacklight(0);
-    } else if (g_screenAsleep && idleMs < kSleepMs) {
+    } else if (g_screenAsleep && (idleMs < sleepMs || !sleepAllowed())) {
         g_screenAsleep = false;
         hal::setBacklight(g_settings ? g_settings->brightness() : 80);
     }
@@ -167,8 +248,24 @@ void tick() {
 
 void open(ScreenId id) {
     g_current = id;
-    lv_obj_t* scr = buildById(id);
+    lv_obj_t* scr = buildAndKey(id);
     lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_FADE_IN, 180, 0, /*auto_del=*/true);
+}
+
+void refreshCurrent() {
+    lv_obj_t* scr = buildAndKey(g_current);
+    lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_NONE, 0, 0, /*auto_del=*/true);
+}
+
+void awTrackAgeLabel(lv_obj_t* label, time_t ts, bool full) {
+    if (!label || g_ageCount >= 2) return;
+    g_ages[g_ageCount++] = {label, ts, full};
+    lv_obj_add_event_cb(label, [](lv_event_t* e) {
+        auto* l = static_cast<lv_obj_t*>(lv_event_get_target(e));
+        for (int i = 0; i < g_ageCount; ++i) {
+            if (g_ages[i].label == l) g_ages[i].label = nullptr;
+        }
+    }, LV_EVENT_DELETE, nullptr);
 }
 
 void back() { open(ScreenId::Home); }
@@ -203,7 +300,56 @@ const char* displayUnit(mixn::ParamType t) {
 
 lv_obj_t* headerTitle() { return g_titleLabel; }
 
+namespace {
+void headerNavCb(lv_event_t* e) {
+    open(static_cast<ScreenId>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
+}
+}  // namespace
+
+lv_obj_t* headerAddAction(const char* symbol, lv_event_cb_t cb) {
+    if (!g_headerRight) return nullptr;
+    lv_obj_t* b = lv_button_create(g_headerRight);
+    lv_obj_set_size(b, 44, kHeaderH);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(kColSurface2), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_radius(b, 0, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* l = lv_label_create(b);
+    lv_label_set_text(l, symbol);
+    lv_obj_set_style_text_font(l, fontH2(), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(kColText), 0);
+    lv_obj_center(l);
+    // sag kenara yapissin: ust barin sag dolgusunu sifirla
+    lv_obj_set_style_pad_right(lv_obj_get_parent(g_headerRight), 0, 0);
+    return b;
+}
+
+lv_obj_t* headerAddButton(const char* symbol, ScreenId target) {
+    lv_obj_t* b = headerAddAction(symbol, nullptr);
+    if (b)
+        lv_obj_add_event_cb(b, headerNavCb, LV_EVENT_CLICKED,
+                            reinterpret_cast<void*>(static_cast<intptr_t>(target)));
+    return b;
+}
+
+lv_obj_t* box(lv_obj_t* parent, lv_flex_flow_t flow, int32_t gap) {
+    lv_obj_t* o = lv_obj_create(parent);
+    lv_obj_set_size(o, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, 0, 0);
+    lv_obj_set_style_pad_all(o, 0, 0);
+    lv_obj_set_style_pad_gap(o, gap, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(o, flow);
+    return o;
+}
+
 lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
+    g_ageCount = 0;
     g_backTarget = backTo;
     g_hasBack = showBack;
     lv_obj_t* scr = lv_obj_create(nullptr);
@@ -264,10 +410,16 @@ lv_obj_t* makeScreen(const char* title, bool showBack, ScreenId backTo) {
     lv_obj_set_flex_align(rt, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(rt, 10, 0);
+    g_headerRight = rt;
 
     g_stirIcon = lv_label_create(rt);
     lv_obj_set_style_text_font(g_stirIcon, fontBody(), 0);
     lv_obj_add_flag(g_stirIcon, LV_OBJ_FLAG_HIDDEN);
+
+    g_wifiIcon = lv_label_create(rt);
+    lv_label_set_text(g_wifiIcon, LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_font(g_wifiIcon, fontBody(), 0);
+    lv_obj_add_flag(g_wifiIcon, LV_OBJ_FLAG_HIDDEN);
 
     g_clockLabel = lv_label_create(rt);
     lv_obj_set_style_text_color(g_clockLabel, lv_color_hex(kColMuted), 0);

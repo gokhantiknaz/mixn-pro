@@ -69,7 +69,13 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
     /** Size of memory available for `lv_malloc()` in bytes (>= 2kB) */
-    #define LV_MEM_SIZE (40 * 1024U)          /**< [bytes] */
+    #ifdef MIXN_UISIM
+    /* uisim (PC, 64 bit): isaretciler 8 bayt -> ayni arayuz ~1.6-2x yer tutar. */
+    #define LV_MEM_SIZE (96 * 1024U)
+    #else
+    /* AquaWiz panosu (iki 270 derece gosterge + grafik) icin 40 -> 64 KB (Ultra U10 ile ayni). */
+    #define LV_MEM_SIZE (64 * 1024U)          /**< [bytes] */
+    #endif
 
     /** Size of the memory expand for `lv_malloc()` in bytes */
     #define LV_MEM_POOL_EXPAND_SIZE 0

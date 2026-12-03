@@ -3,6 +3,7 @@
 
 #include "i18n/i18n.h"
 #include "model/parameter.h"
+#include "net/net.h"
 
 #include <time.h>
 
@@ -15,7 +16,10 @@ class TimeService;
 
 namespace ui {
 
-enum class ScreenId { Home, NewTest, History, Graph, Settings, Stir, Language, Dose, DoseParam };
+enum class ScreenId {
+    Home, NewTest, History, Graph, Settings, Stir, Language, Dose, DoseParam,
+    Wifi, AquaWiz, AwSetup, AwDose,
+};
 
 // LVGL temasi + ilk ekran. Isaretcilerin hepsi yasam boyu gecerli olmali.
 void init(mixn::TestStore* store, mixn::Settings* settings,
@@ -30,6 +34,8 @@ void splashShow(ScreenId next);
 void tick();
 
 void open(ScreenId id);
+// Aktif ekrani animasyonsuz yeniden kurar (veri degisti).
+void refreshCurrent();
 void back();  // ana ekrana doner
 void openGraphFor(mixn::ParamType t);  // Grafik, bu parametre secili
 
@@ -70,10 +76,37 @@ lv_obj_t* makeScreen(const char* title, bool showBack,
 // Son makeScreen'in baslik etiketi (ornegin Ana ekranda "MixN" daha buyuk).
 lv_obj_t* headerTitle();
 
+// Son makeScreen'in ust barina, saatin sagina ikon buton ekler (ornegin Ana ekranda
+// Ayarlar disli ikonu).
+lv_obj_t* headerAddButton(const char* symbol, ScreenId target);
+// Ayni, ama ekran acmak yerine cb cagirir.
+lv_obj_t* headerAddAction(const char* symbol, lv_event_cb_t cb);
+
+// Saydam, kenarliksiz, kaydirilmayan flex kutu. Boyut cagirana kalir
+// (varsayilan LV_SIZE_CONTENT).
+lv_obj_t* box(lv_obj_t* parent, lv_flex_flow_t flow, int32_t gap = 0);
+
 // Mevcut ekranin uzerinde sayisal tus takimi (numpad.cpp). Tamam'a basilinca
 // ve giris bos degilse onOk(deger) cagrilir; katman once kapanir, onOk ekrani
 // yeniden kurabilir. Ondalik tusu dile gore "," ya da "."; deger hep '.' ile cozulur.
 using NumpadOkFn = void (*)(float value);
 void openNumpad(const char* title, bool allowDecimal, NumpadOkFn onOk);
+
+// Mevcut ekranin uzerinde metin girisi + klavye (textinput.cpp). Tamam'da onOk(metin)
+// (katman once kapanir; metin gecici tampondan, kopyalanmali). password: gizli + goz.
+using TextOkFn = void (*)(const char* text);
+void openTextInput(const char* title, const char* initial, bool password, uint16_t maxLen,
+                   TextOkFn onOk);
+
+// ---- AquaWiz (screen_aquawiz.cpp) ----
+// Durum metni + renk (lv_color_hex icin).
+uint32_t awStatusText(const net::AwSnapshot& s, char* out, int cap);
+// Olcum zamani metni. full: "Son olcum 14:34  (35 dk once)", degilse "35 dk".
+// ts<=0 -> "".
+void awAgeText(time_t ts, bool full, char* out, int cap);
+// Bu etiket her 30 s'de awAgeText ile tazelenir (ekran degisince unutulur; en fazla 2).
+void awTrackAgeLabel(lv_obj_t* label, time_t ts, bool full);
+// Ana ekran seridi: KH / pH / zaman; dokununca AquaWiz ekrani.
+void awHomeStrip(lv_obj_t* parent);
 
 }  // namespace ui

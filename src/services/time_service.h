@@ -5,10 +5,11 @@
 namespace mixn {
 
 // Cihaz saati.
-//   - PCF8563 RTC varsa (ONX2432G028 dahili BM8563): kesin kaynak. Acilista sistem saatine yuklenir,
+//   - BL8563 RTC (kart uzerinde, PCF8563 uyumlu): kesin kaynak. Acilista sistem saatine yuklenir,
 //     periyodik yeniden senkron (ESP32 ic kaymasini duzeltir).
 //   - RTC yoksa: kullanici elle ayarlar, epoch NVS'e yazilir (guc kesilince
-//     yaklasik). Faz 2'de NTP.
+//     yaklasik).
+//   - WiFi varsa NTP (net/wifi.cpp) sistem saatini ayarlar -> noteNtpSync().
 class TimeService {
    public:
     void begin();
@@ -20,6 +21,10 @@ class TimeService {
 
     void setDateTime(int year, int mon, int day, int hour, int min);
 
+    // NTP sistem saatini ayarladi (net::takeNtpSynced): NVS'e ve RTC'ye yaz.
+    void noteNtpSync();
+    bool ntpSynced() const { return ntp_; }
+
     // ts<=0 -> false (out'a dokunmaz).
     // kind: 0="HH:MM"  1="dd.MM"  2="dd.MM.yyyy HH:MM"  3="dd.MM.yyyy"
     static bool format(time_t ts, char* out, int cap, int kind);
@@ -29,6 +34,7 @@ class TimeService {
 
     bool set_ = false;
     bool hasRtc_ = false;
+    bool ntp_ = false;
     uint32_t lastSyncMs_ = 0;
 };
 

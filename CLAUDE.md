@@ -2,7 +2,8 @@
 
 Dokunmatik ekranlı mini manyetik karıştırıcı + akvaryum suyu test kayıt cihazı.
 Kullanıcı KH/Ca/Mg/NO3/PO4 damla testlerini yapar, sonucu ekrandan **elle** girer; cihaz
-geçmişi, trend grafiğini ve dozaj önerisini gösterir. **Renk okuyucu YOK** — o MixN Ultra'da.
+geçmişi, trend grafiğini ve dozaj önerisini gösterir. 03.12.2026'dan beri WiFi ile AquaWiz
+bulutundan KH/pH da okur (salt okunur, P27). **Renk okuyucu YOK** — o MixN Ultra'da.
 Kontrol edilen tek dış donanım: karıştırıcı motoru (aç/kapa, PWM).
 
 ## Durum
@@ -27,6 +28,9 @@ doğrulandı.
    `docs/wiring.html` (bölüm 05 doğrulama, sonda ilk çalıştırma sırası).
 9. İlk açılışta dil seçici geliyor mu; ğ/ş/ı/İ/ä/ö/ü/ß düzgün çiziliyor mu; Almanca
    başlık/butonlar taşıyor mu (özellikle Ana Panel sekmeleri, karıştırıcı çalışırken başlık).
+
+03.12.2026: Ultra'dan WiFi + AquaWiz + ekran uykusu taşındı, dikey yerleşim (P27, P28).
+`uisim` ile PC'de çizildi; **kartta henüz denenmedi** (WiFi sinyali, TLS, klavye tuş boyu).
 
 ## Donanım: Open Nextion ONX3248G035 (3.5" Genius serisi)
 
@@ -110,9 +114,16 @@ geçmez, yıldız toprak BT1 (−).
 - Katmanlar `src/{hal,model,services,i18n,ui}`; `model` ve `i18n` Arduino'dan bağımsız (native test).
 - PCF8574'e sadece `src/hal/expander.*` üzerinden yaz (önbellekli byte); I2C erişimi yalnızca
   ana döngü thread'inden. Bip sesi `hal/buzzer.cpp`: I2S legacy driver + ayrı FreeRTOS görevi.
-- Env: `nextion_s3` (kart), `native` (model + i18n birim testleri).
+- Env: `nextion_s3` (kart), `native` (model + i18n + aquawiz birim testleri), `uisim` (ekranları
+  PC'de çizip 320x480 PNG kaydeder: `pio run -e uisim && .pio/build/uisim/program.exe <klasör>`,
+  `--live` ile pencerede fareyle). hal/ ve net/ `tools/uisim/` altında taklit edilir.
 - Kayıt: dahili flash, LittleFS, en fazla 1000 kayıt (doluysa en eskisi silinir), notsuz 16 baytlık `Record`. Bağlantı (Faz 2): BLE GATT, protokol
   `../mixn/mobile/src/ble/protocol.ts`.
+- Ağ (P27, kod Ultra'dan): `src/net/` — WiFi + NTP (`wifi.cpp`), AquaWiz bulut istemcisi
+  (`aquawiz.cpp`, HTTPS ayrı FreeRTOS görevinde; arayüz `net::awSnapshot()` kopyası okur).
+  Ayrıştırma `model/aquawiz` (native test). AquaWiz salt okunur; ölçümler kayıt deposuna
+  yazılmaz, dozaj hesabına girmez (Ultra U18). Kendiliğinden yeniden giriş yok (Ultra U11).
+  `net/`, `model/aquawiz`, `textinput.cpp` Ultra ile ortak — düzeltmeleri iki projeye taşı.
 - **Dil: TR / EN / DE**, tek firmware, Ayarlar → Dil (NVS `lang`). İlk açılışta dil seçici;
   seçilmemişse varsayılan `-D MIXN_DEFAULT_LANG=<0 tr|1 en|2 de>` (yoksa tr).
   - Arayüzde **sabit metin yazma**: her metin `src/i18n/strings.def`'e
@@ -126,8 +137,10 @@ geçmez, yıldız toprak BT1 (−).
     + LVGL ikonları, `npx lv_font_conv@1.5.3`). 28/42 px LVGL'in ASCII fontu — sadece
     rakam/birim/ikon. Yeni karakter gerekirse betikteki aralığa **ve** testteki `inFont`'a ekle.
   - 320 px genişlik: Almanca ~%30 uzun; başlık sığmazsa "…" ile kısalır (`makeScreen`).
-- Ekran iskeleti `ui::makeScreen` (üst bar `kHeaderH` 48 px). Geri: başlıktaki ok ya da sol
+- Ekran iskeleti `ui::makeScreen` (üst bar `kHeaderH` 48 px; sağda WiFi ikonu + saat,
+  `headerAddButton` ile ikon buton — Ana ekranda Ayarlar dişlisi). Geri: başlıktaki ok ya da sol
   kenardan sağa kaydırma (`ui.cpp` `swipeIndevCb`). Açılış animasyonu `screen_splash.cpp`.
+  Ekran uykusu Ayarlar'dan (NVS `sleepmin`, AquaWiz ekranlarında açık kalabilir `awawake`).
 - Dozaj: `model/dosing` hazır ürün tablosu (yeni ürün **sona** eklenir, indeks NVS'te) +
   `ui/screen_dose.cpp`. Ortak sayı girişi `ui/numpad.cpp` `openNumpad()`.
 - `src/hal/keypad.*`: seri porttan LVGL tuş girişi (test için, gerçek kartta zararsız).

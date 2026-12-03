@@ -45,6 +45,14 @@ class Settings {
     }
     void setLanguage(uint8_t lang);
 
+    // Ekran uykusu: dokunulmazsa kac dakika sonra arka isik kapanir; 0 = hic (Ultra U16).
+    uint16_t sleepMinutes() const { return sleepMin_; }
+    void setSleepMinutes(uint16_t minutes);  // en fazla kMaxSleepMin
+    static constexpr uint16_t kMaxSleepMin = 24 * 60;
+    // AquaWiz ekranlari aciksa uyuma (varsayilan acik).
+    bool awKeepAwake() const { return awAwake_; }
+    void setAwKeepAwake(bool on);
+
    private:
     void save();
     static constexpr uint8_t kLangUnset = 0xFF;
@@ -53,6 +61,8 @@ class Settings {
     uint8_t language_ = kLangUnset;
     uint8_t stirSpeed_ = 60;
     uint16_t tankLiters_ = 0;
+    uint16_t sleepMin_ = 10;
+    bool awAwake_ = true;
     float target_[kCount] = {};
     int8_t product_[kCount] = {-1, -1, -1, -1, -1};
     float customMl_[kCount] = {};

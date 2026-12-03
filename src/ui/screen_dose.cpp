@@ -237,6 +237,12 @@ void productTapCb(lv_event_t*) { openPicker(); }
 
 }  // namespace
 
+// uisim / test icin: urun seciciyi dogrudan ac (KH=0, Ca=1, Mg=2).
+void debugOpenDosePicker(int paramIndex) {
+    g_editParam = kDosable[paramIndex < 0 || paramIndex > 2 ? 0 : paramIndex];
+    openPicker();
+}
+
 // ---- Dozaj: son olcum -> hedef, secili urun ve hacimle ----
 
 lv_obj_t* buildDose() {

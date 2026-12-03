@@ -6,6 +6,7 @@
 #include "model/dosing.h"
 #include "model/parameter.h"
 #include "model/record.h"
+#include "net/net.h"
 #include "services/settings.h"
 #include "services/test_store.h"
 #include "services/time_service.h"
@@ -72,36 +73,18 @@ lv_obj_t* actionBtn(lv_obj_t* parent, const char* text, uint32_t bg, ScreenId ta
     return b;
 }
 
-lv_obj_t* makeTab(lv_obj_t* parent, const char* text, bool active, ScreenId target) {
-    lv_obj_t* t = lv_button_create(parent);
-    lv_obj_set_flex_grow(t, 1);
-    lv_obj_set_height(t, 32);
-    lv_obj_set_style_bg_opa(t, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_shadow_width(t, 0, 0);
-    lv_obj_set_style_radius(t, 0, 0);
-    lv_obj_set_style_pad_all(t, 0, 0);
-    lv_obj_set_style_border_width(t, active ? 2 : 1, 0);
-    lv_obj_set_style_border_side(t, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_color(t, lv_color_hex(active ? kColAccent2 : kColSurface2), 0);
-    if (!active) {
-        lv_obj_add_event_cb(t, navCb, LV_EVENT_CLICKED,
-                            reinterpret_cast<void*>(static_cast<intptr_t>(target)));
-    }
-    lv_obj_t* l = lv_label_create(t);
-    lv_label_set_text(l, text);
-    lv_obj_set_style_text_color(l, lv_color_hex(active ? kColText : kColMuted), 0);
-    lv_obj_set_style_text_font(l, fontBody(), 0);
-    lv_obj_center(l);
-    return t;
-}
-
 // ---- Son Durum paneli ----
 // Her parametre icin tek satir: durum noktasi, kod, son deger, onceki olcume gore
 // ok, gecen sure (10 gunden eskiyse amber + uyari), sagda eklenecek ml ya da hedefte.
 // Satira dokununca o parametrenin grafigi acilir.
 
 constexpr int kStaleDays = 10;  // bu kadar gun test yoksa "eski" (tum parametreler)
-constexpr int kStatusRowH = 31;  // 5 satir ana ekrana tam sigiyor (olculdu: 16 px bos kaliyordu)
+// 5 satir ana ekrana tam sigiyor. Ust bardaki disliyle sekmeler kalkti (32 + 4 px):
+// AquaWiz hesabi varsa o yere AquaWiz seridi (32 px) girer, satirlar 31 px kalir;
+// yoksa bosalan yer satirlara gider (5 x 7 px).
+constexpr int kStatusRowH = 38;
+constexpr int kStatusRowHAw = 31;
+int g_rowH = kStatusRowH;
 
 // Takvim gunu farki (yerel saat): dun 23:00 -> bugun 08:00 = 1 gun.
 int daysBetween(time_t from, time_t to) {
@@ -134,7 +117,7 @@ void statusRow(lv_obj_t* parent, ParamType type) {
     const ParamInfo& p = mixn::paramInfo(type);
 
     lv_obj_t* row = lv_button_create(parent);
-    lv_obj_set_size(row, lv_pct(100), kStatusRowH);
+    lv_obj_set_size(row, lv_pct(100), g_rowH);
     lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_color(row, lv_color_hex(kColSurface2), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
@@ -234,18 +217,19 @@ void statusRow(lv_obj_t* parent, ParamType type) {
 lv_obj_t* buildHome() {
     lv_obj_t* c = makeScreen("MixN", /*showBack=*/false);
     lv_obj_set_style_text_font(headerTitle(), fontH1(), 0);  // marka, 28 px (ASCII)
+    // Ayarlar: ust bardaki disli (Ana Panel / Ayarlar sekmeleri kalkti, Ultra ile ayni).
+    headerAddButton(LV_SYMBOL_SETTINGS, ScreenId::Settings);
     lv_obj_set_style_pad_all(c, 8, 0);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(c, 4, 0);
 
-    // --- sekmeler ---
-    lv_obj_t* tabs = bareBox(c, LV_FLEX_FLOW_ROW);
     char buf[48];
-    snprintf(buf, sizeof(buf), LV_SYMBOL_LIST "  %s", tr(Str::TAB_DASHBOARD));
-    makeTab(tabs, buf, /*active=*/true, ScreenId::Home);
-    snprintf(buf, sizeof(buf), LV_SYMBOL_SETTINGS "  %s", tr(Str::TAB_SETTINGS));
-    makeTab(tabs, buf, /*active=*/false, ScreenId::Settings);
+
+    // --- AquaWiz seridi (hesap girildiyse) ---
+    const bool aw = net::awConfigured();
+    if (aw) awHomeStrip(c);
+    g_rowH = aw ? kStatusRowHAw : kStatusRowH;
 
     // --- Hizli Baslangic ---
     lv_obj_t* quick = lv_button_create(c);
